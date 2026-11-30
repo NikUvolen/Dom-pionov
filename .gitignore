@@ -232,3 +232,5 @@ frontend/.hallmark/
 media/
 .env.*
 !.env.example
+
+.DS_Store
