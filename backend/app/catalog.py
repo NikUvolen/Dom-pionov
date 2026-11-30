@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .db import get_db
+from .models import BouquetTemplate, BouquetTemplateFlower, CutBatch, Material, Variety
+
+router = APIRouter(prefix="/catalog", tags=["catalog"])
+
+
+@router.get("/varieties")
+def varieties(db: Session = Depends(get_db)):
+    values = db.scalars(
+        select(Variety).where(Variety.active.is_(True)).order_by(Variety.name)
+    ).all()
+    return [
+        {
+            "id": v.id,
+            "name": v.name,
+            "color": v.color,
+            "price": v.price,
+            "description": v.description,
+            "photo_url": v.photo_url,
+            "active": v.active,
+            "availability": {
+                stage: db.scalar(
+                    select(
+                        func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
+                    ).where(CutBatch.variety_id == v.id, CutBatch.stage == stage)
+                )
+                for stage in ("BUD", "OPEN")
+            },
+            "available": db.scalar(
+                select(
+                    func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
+                ).where(CutBatch.variety_id == v.id)
+            ),
+        }
+        for v in values
+    ]
+
+
+@router.get("/materials")
+def materials(db: Session = Depends(get_db)):
+    return [
+        {
+            "id": m.id,
+            "name": m.name,
+            "kind": m.kind,
+            "color": m.color,
+            "unit": m.unit,
+            "sale_price": m.sale_price,
+            "available": m.stock - m.reserved,
+        }
+        for m in db.scalars(select(Material).where(Material.active.is_(True))).all()
+    ]
+
+
+@router.get("/bouquets")
+def bouquets(db: Session = Depends(get_db)):
+    result = []
+    for b in db.scalars(
+        select(BouquetTemplate).where(BouquetTemplate.active.is_(True))
+    ).all():
+        flowers = db.scalars(
+            select(BouquetTemplateFlower).where(
+                BouquetTemplateFlower.template_id == b.id
+            )
+        ).all()
+        result.append(
+            {
+                "id": b.id,
+                "name": b.name,
+                "description": b.description,
+                "photo_url": b.photo_url,
+                "items": [
+                    {
+                        "variety_id": f.variety_id,
+                        "stage": f.stage,
+                        "quantity": f.quantity,
+                    }
+                    for f in flowers
+                ],
+                "price": sum(
+                    (db.get(Variety, f.variety_id).price * f.quantity for f in flowers),
+                    0,
+                ),
+            }
+        )
+    return result
