@@ -1,0 +1,36 @@
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = true
+
+[agents.frontend-subagents]
+description = "Frontend developer for dom_pionov: Vue 3, TypeScript, Vite, Pinia, Three.js 3D bouquet constructor, ECharts reporting, and seller admin panel."
+config_file = "./agents/frontend-subagents.toml"
+
+[agents.backend-subagents]
+description = "Backend developer for dom_pionov: FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL, Celery/Redis worker, aiogram 3, and domain modules."
+config_file = "./agents/backend-subagents.toml"
+
+[agents.code-reviewer]
+description = "Read-only reviewer for dom_pionov: diff audit, business invariants, security, database integrity, and test quality based on TZ v2.0."
+config_file = "./agents/code-reviewer.toml"
+
+# Singular aliases for convenient invocation
+[agents.frontend-subagent]
+description = "Frontend developer for dom_pionov (alias)"
+config_file = "./agents/frontend-subagents.toml"
+
+[agents.backend-subagent]
+description = "Backend developer for dom_pionov (alias)"
+config_file = "./agents/backend-subagents.toml"
+
+[[hooks.PermissionRequest]]
+matcher = "Bash"
+[[hooks.PermissionRequest.hooks]]
+type = "command"
+command = """osascript -e 'display notification "Codex is waiting for command approval" with title "Codex CLI (dom_pionov)" sound name "Submarine"'"""
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = """osascript -e 'display notification "Codex completed task execution" with title "Codex CLI (dom_pionov)" sound name "Glass"'"""
