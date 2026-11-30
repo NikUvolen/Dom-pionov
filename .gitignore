@@ -224,3 +224,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 node_modules/
+
+# Local service state
+.runtime/
+frontend/dist/
+frontend/.hallmark/
+media/
+.env.*
+!.env.example
