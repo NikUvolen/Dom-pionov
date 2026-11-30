@@ -1,0 +1,1 @@
+export function recommendationBouquet(item,packaging_id){return {kind:'CUSTOM',source:'QUIZ',flowers:[{variety_id:item.variety_id,stage:item.stage,quantity:item.quantity}],...(packaging_id?{packaging_id}:{})};}

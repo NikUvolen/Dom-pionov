@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {recommendationBouquet} from '../src/recommendation.mjs';
+test('рекомендация превращается в состав с точным количеством и оформлением без доверенной цены',()=>{const result=recommendationBouquet({variety_id:4,stage:'OPEN',quantity:9,price:'1234',color:'розовый'},2);assert.deepEqual(result,{kind:'CUSTOM',source:'QUIZ',flowers:[{variety_id:4,stage:'OPEN',quantity:9}],packaging_id:2});});

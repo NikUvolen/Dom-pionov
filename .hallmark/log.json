@@ -1,0 +1,27 @@
+[
+ {
+  "shape": "storefront and app screens",
+  "theme": "hedgerow adapted to prototype",
+  "axes": "cream rose sage; Georgia and Inter",
+  "hero": "split image and headline",
+  "nav": "prototype brand top navigation",
+  "footer": "brand and links",
+  "imagery": "prototype peony illustration; actual product images from API",
+  "photos": [],
+  "entry": "customer storefront",
+  "fingerprint": "prototype-preserving pink green storefront with seller workspace",
+  "sections": [
+   "hero",
+   "bouquet introduction",
+   "fulfillment",
+   "footer"
+  ],
+  "signature": "peony image and original logo",
+  "waived": [
+   "79: visual fills hero while copy remains vertically centred"
+  ],
+  "prompt": "Рабочая система Дом пионов по ТЗ v2 с сохранением прототипа",
+  "date": "2026-11-30",
+  "mode": "build"
+ }
+]
