@@ -396,14 +396,17 @@ def webhook(
             )
     elif text == "/start":
         answer = "Дом пионов. Каталог: /catalog. Заказы: /orders. Заказ: /buy ID количество BUD или OPEN дата. Привязать аккаунт можно через сайт."
+    event_id: int | None = None
     if answer:
-        enqueue(
+        event = enqueue(
             db,
             recipient=str(chat_id),
             text=answer,
             event_key=f"telegram-update:{update_id}",
             request_contact=request_contact,
         )
+        db.flush()
+        event_id = event.id
     try:
         db.commit()
     except IntegrityError:
@@ -411,4 +414,7 @@ def webhook(
         if db.get(TelegramUpdate, update_id):
             return {"ok": True}
         raise HTTPException(409, "Привязка уже существует") from None
+    from backend.app.events import dispatch
+
+    dispatch(event_id)
     return {"ok": True}

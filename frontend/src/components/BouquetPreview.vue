@@ -1,15 +1,153 @@
 <script setup lang="ts">
-import {onMounted,onUnmounted,ref,watch} from 'vue';import {createPreview,PreviewLifecycle,trackInstances} from '../preview.mjs';import type {Flower,Variety,Material} from '../types';
-const props=defineProps<{flowers:Flower[];varieties:Variety[];packaging?:Material;ribbon?:Material}>();const canvas=ref<HTMLCanvasElement|null>(null),fallback=ref(false);const lifecycle=new PreviewLifecycle();
-async function render(){const el=canvas.value;if(!el)return;const snapshot=JSON.parse(JSON.stringify({flowers:props.flowers,varieties:props.varieties,packaging:props.packaging,ribbon:props.ribbon}));const result=await lifecycle.run(()=>createPreview(async(onDispose:(fn:()=>void)=>void)=>{
- const THREE=await import('three');const token=(name:string)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();const track=trackInstances(onDispose);const {OrbitControls}=await import('three/examples/jsm/controls/OrbitControls.js');const renderer=new THREE.WebGLRenderer({canvas:el,antialias:true,alpha:true});onDispose(()=>renderer.dispose());renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setSize(el.clientWidth||320,340,false);
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,(el.clientWidth||320)/340,.1,100);camera.position.set(0,1.65,4.1);const controls=new OrbitControls(camera,el);onDispose(()=>controls.dispose());controls.target.set(0,1.1,0);scene.add(new THREE.HemisphereLight(token('--scene-light'),token('--scene-ground'),2));
- const geometries:{dispose:()=>void}[]=[],materials:{dispose:()=>void}[]=[];onDispose(()=>{geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());});
- const geo=<T extends {dispose:()=>void}>(g:T)=>{geometries.push(g);return g;},mat=<T extends {dispose:()=>void}>(m:T)=>{materials.push(m);return m;};const stemGeo=geo(new THREE.CylinderGeometry(.018,.018,2,6)),headGeo=geo(new THREE.SphereGeometry(.18,10,8)),petalGeo=geo(new THREE.SphereGeometry(.15,8,6)),leafGeo=geo(new THREE.SphereGeometry(.13,8,6));const green=mat(new THREE.MeshStandardMaterial({color:token('--scene-stem')}));
- const stems:Flower[]=snapshot.flowers.flatMap((f:Flower)=>Array.from({length:Math.min(f.quantity,51)},()=>f)).slice(0,51), dummy=new THREE.Object3D();if(stems.length){const stemsMesh=track(new THREE.InstancedMesh(stemGeo,green,stems.length)),leaves=track(new THREE.InstancedMesh(leafGeo,green,stems.length));scene.add(stemsMesh,leaves);const palette:Record<string,string>={'белый':token('--scene-white'),'розовый':token('--scene-pink'),'красный':token('--scene-red'),'коралловый':token('--scene-coral')};const groups=new Map<string,{indices:number[];flower:Flower}>();stems.forEach((f,i)=>{const k=`${f.variety_id}-${f.stage}`;if(!groups.has(k))groups.set(k,{indices:[],flower:f});groups.get(k)!.indices.push(i);const a=i*2.4,r=Math.sqrt(i)*.09;dummy.position.set(Math.cos(a)*r*.5,1,Math.sin(a)*r*.5);dummy.rotation.set(0,0,-Math.cos(a)*r*.2);dummy.scale.set(1,1,1);dummy.updateMatrix();stemsMesh.setMatrixAt(i,dummy.matrix);dummy.position.set(Math.cos(a)*r*.5,1.1,Math.sin(a)*r*.5);dummy.rotation.z=(i%2?1:-1)*.8;dummy.scale.set(.35,1.4,.15);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);});
- for(const group of groups.values()){const v=snapshot.varieties.find((x:Variety)=>x.id===group.flower.variety_id);const color=palette[v?.color?.toLowerCase()||'']??token('--scene-pink');const flowerMat=mat(new THREE.MeshStandardMaterial({color}));const heads=track(new THREE.InstancedMesh(headGeo,flowerMat,group.indices.length));scene.add(heads);const petals=group.flower.stage==='OPEN'?track(new THREE.InstancedMesh(petalGeo,flowerMat,group.indices.length*6)):null;if(petals)scene.add(petals);group.indices.forEach((i,index)=>{const a=i*2.4,r=Math.sqrt(i)*.09,x=Math.cos(a)*r,y=2+Math.sin(i)*.1,z=Math.sin(a)*r;dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,group.flower.stage==='BUD'?1.2:.7,1);dummy.updateMatrix();heads.setMatrixAt(index,dummy.matrix);if(petals)for(let j=0;j<6;j++){const p=j*Math.PI/3;dummy.position.set(x+Math.cos(p)*.13,y,z+Math.sin(p)*.13);dummy.rotation.set(0,-p,0);dummy.scale.set(.8,.45,1.2);dummy.updateMatrix();petals.setMatrixAt(index*6+j,dummy.matrix);}});}}
- if(snapshot.packaging){const wrap=new THREE.Mesh(geo(new THREE.ConeGeometry(.75,1.4,12,1,true)),mat(new THREE.MeshStandardMaterial({color:token('--scene-wrap'),side:THREE.DoubleSide,transparent:true,opacity:.7})));wrap.rotation.z=Math.PI;wrap.position.y=.8;scene.add(wrap);}
- if(snapshot.ribbon){const color=String(snapshot.ribbon.color||'').toLowerCase().includes('бел')?token('--scene-ribbon-white'):token('--scene-ribbon-pink');const band=new THREE.Mesh(geo(new THREE.TorusGeometry(.24,.055,8,20)),mat(new THREE.MeshStandardMaterial({color})));band.rotation.x=Math.PI/2;band.position.y=.38;scene.add(band);}
- const draw=()=>renderer.render(scene,camera);controls.addEventListener('change',draw);controls.update();draw();}));if(result)fallback.value=result.mode==='fallback';}
-onMounted(render);watch(()=>[props.flowers,props.varieties,props.packaging,props.ribbon],render,{deep:true});onUnmounted(()=>lifecycle.stop());
-</script><template><div class="preview"><canvas v-show="!fallback" ref="canvas" aria-label="Приблизительная трёхмерная модель букета"></canvas><div v-if="fallback" class="preview-fallback"><strong>Предварительный состав</strong><div class="fallback-blooms" aria-hidden="true"><span v-for="(_,i) in Math.min(flowers.reduce((n,f)=>n+f.quantity,0),20)" :key="i"></span></div><p v-for="flower in flowers" :key="flower.variety_id">{{varieties.find(v=>v.id===flower.variety_id)?.name || 'Пион'}}: {{flower.quantity}} шт.</p></div><p>Предварительный вид. Цвет и раскрытие могут отличаться.</p><p v-if="flowers.reduce((n,f)=>n+f.quantity,0)>51">Показана часть композиции; количество в заказе сохранится полностью.</p></div></template>
+import {onMounted, onUnmounted, ref, watch} from 'vue';
+import {createPreview, PreviewLifecycle, trackInstances} from '../preview.mjs';
+import type {Flower, Material, Variety} from '../types';
+
+const props = defineProps<{
+  flowers: Flower[];
+  varieties: Variety[];
+  packaging?: Material;
+  ribbon?: Material;
+}>();
+
+const canvas = ref<HTMLCanvasElement | null>(null);
+const fallback = ref(false);
+const canReset = ref(false);
+const lifecycle = new PreviewLifecycle();
+let resetViewHandler: (() => void) | null = null;
+
+function resetView() {
+  resetViewHandler?.();
+}
+
+async function render() {
+  const el = canvas.value;
+  if (!el) return;
+  const snapshot = JSON.parse(
+    JSON.stringify({
+      flowers: props.flowers,
+      varieties: props.varieties,
+      packaging: props.packaging,
+      ribbon: props.ribbon,
+    }),
+  );
+
+  const result = await lifecycle.run(() =>
+    createPreview(async (onDispose: (fn: () => void) => void) => {
+      const [THREE, {OrbitControls}, {renderBouquetScene}] = await Promise.all([
+        import('three'),
+        import('three/examples/jsm/controls/OrbitControls.js'),
+        import('../bouquet-scene'),
+      ]);
+
+      const token = (name: string) =>
+        getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const track = trackInstances(onDispose);
+
+      const renderer = new THREE.WebGLRenderer({canvas: el, antialias: true, alpha: true});
+      onDispose(() => renderer.dispose());
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setSize(el.clientWidth || 320, 340, false);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(36, (el.clientWidth || 320) / 340, 0.1, 100);
+      const controls = new OrbitControls(camera, el);
+      onDispose(() => controls.dispose());
+      controls.enableDamping = false;
+      controls.minDistance = 1.8;
+      controls.maxDistance = 7.5;
+      controls.maxPolarAngle = Math.PI * 0.72;
+
+      const geometries: {dispose: () => void}[] = [];
+      const materials: {dispose: () => void}[] = [];
+      onDispose(() => {
+        resetViewHandler = null;
+        canReset.value = false;
+        geometries.forEach((g) => g.dispose());
+        materials.forEach((m) => m.dispose());
+      });
+
+      const registerGeo = <T extends {dispose: () => void}>(g: T) => {
+        geometries.push(g);
+        return g;
+      };
+      const registerMat = <T extends {dispose: () => void}>(m: T) => {
+        materials.push(m);
+        return m;
+      };
+
+      const {cameraDistance, targetY} = renderBouquetScene(
+        THREE,
+        scene,
+        snapshot,
+        {
+          light: token('--scene-light'),
+          ground: token('--scene-ground'),
+          stem: token('--scene-stem'),
+          white: token('--scene-white'),
+          pink: token('--scene-pink'),
+          red: token('--scene-red'),
+          coral: token('--scene-coral'),
+          wrap: token('--scene-wrap'),
+          ribbonWhite: token('--scene-ribbon-white'),
+          ribbonPink: token('--scene-ribbon-pink'),
+        },
+        track,
+        registerGeo,
+        registerMat,
+      );
+
+      const applyDefaultCamera = () => {
+        camera.position.set(0.2, targetY + cameraDistance * 0.34, cameraDistance * 0.94);
+        controls.target.set(0, targetY, 0);
+        controls.update();
+      };
+
+      const draw = () => renderer.render(scene, camera);
+      controls.addEventListener('change', draw);
+      resetViewHandler = applyDefaultCamera;
+      canReset.value = snapshot.flowers.some((f: Flower) => f.quantity > 0);
+      applyDefaultCamera();
+      draw();
+    }),
+  );
+
+  if (result) fallback.value = result.mode === 'fallback';
+}
+
+onMounted(render);
+watch(() => [props.flowers, props.varieties, props.packaging, props.ribbon], render, {deep: true});
+onUnmounted(() => lifecycle.stop());
+</script>
+
+<template>
+  <div class="preview">
+    <canvas
+      v-show="!fallback"
+      ref="canvas"
+      aria-label="Приблизительная трёхмерная модель букета"
+    ></canvas>
+    <div v-if="fallback" class="preview-fallback">
+      <strong>Предварительный состав</strong>
+      <div class="fallback-blooms" aria-hidden="true">
+        <span
+          v-for="(_, i) in Math.min(flowers.reduce((n, f) => n + f.quantity, 0), 20)"
+          :key="i"
+        ></span>
+      </div>
+      <p v-for="flower in flowers" :key="flower.variety_id">
+        {{ varieties.find((v) => v.id === flower.variety_id)?.name || 'Пион' }}:
+        {{ flower.quantity }} шт.
+      </p>
+    </div>
+    <p>Предварительный вид. Цвет и раскрытие могут отличаться.</p>
+    <p v-if="!fallback && canReset">
+      <button type="button" class="link-button" @click="resetView">Сбросить вид</button>
+    </p>
+    <p v-if="flowers.reduce((n, f) => n + f.quantity, 0) > 51">
+      Показана часть композиции; количество в заказе сохранится полностью.
+    </p>
+  </div>
+</template>
