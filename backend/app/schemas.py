@@ -21,6 +21,7 @@ class BouquetInput(BaseModel):
 
 
 class CheckoutInput(BaseModel):
+    edit_order_id: int | None = None
     recommendation_id: int | None = None
     quote_token: str | None = None
     customer_id: int | None = None
@@ -142,7 +143,7 @@ class NormInput(BaseModel):
     min_stems: int = Field(gt=0)
     max_stems: int | None = Field(default=None, gt=0)
     quantity: Decimal = Field(ge=0)
-    increment_per_ten: Decimal = Field(default=0, ge=0)
+    increment_per_ten: Decimal = Field(default=Decimal(0), ge=0)
 
 
 class SettingsInput(BaseModel):

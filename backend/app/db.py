@@ -12,7 +12,11 @@ class Base(DeclarativeBase):
 engine = create_engine(
     os.environ.get(
         "DATABASE_URL", "postgresql+psycopg://pionov:pionov@localhost:5432/pionov"
-    )
+    ),
+    pool_size=int(os.environ.get("DB_POOL_SIZE", "3")),
+    max_overflow=int(os.environ.get("DB_MAX_OVERFLOW", "2")),
+    pool_timeout=10,
+    pool_pre_ping=True,
 )
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 

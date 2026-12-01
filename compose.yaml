@@ -1,0 +1,118 @@
+name: dom-pionov
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://pionov:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/pionov
+  REDIS_URL: redis://redis:6379/0
+  PRIVATE_MEDIA_DIR: /data/media
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile.backend
+  env_file: .env
+  environment: *app-env
+  volumes:
+    - media:/data/media
+  restart: unless-stopped
+services:
+  db:
+    image: postgres:18-alpine
+    mem_limit: 896m
+    cpus: 0.70
+    command: [postgres, -c, shared_buffers=128MB, -c, work_mem=4MB, -c, max_connections=25]
+    environment:
+      POSTGRES_DB: pionov
+      POSTGRES_USER: pionov
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U pionov -d pionov']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:8-alpine
+    mem_limit: 128m
+    cpus: 0.15
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 64mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    environment:
+      <<: *app-env
+      DB_POOL_SIZE: 1
+      DB_MAX_OVERFLOW: 0
+    mem_limit: 512m
+    cpus: 0.5
+    command: [uv, run, --frozen, alembic, -c, backend/alembic.ini, upgrade, head]
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *backend
+    mem_limit: 640m
+    cpus: 0.65
+    command: [uv, run, --frozen, uvicorn, backend.app.main:app, --host, 0.0.0.0, --port, '8000', --workers, '1']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, uv, run, --frozen, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  worker:
+    <<: *backend
+    environment:
+      <<: *app-env
+      DB_POOL_SIZE: 1
+      DB_MAX_OVERFLOW: 0
+    mem_limit: 320m
+    cpus: 0.35
+    command: [uv, run, --frozen, celery, -A, backend.app.extensions.worker:celery_app, worker, --loglevel=info, --concurrency=1, --prefetch-multiplier=1]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  beat:
+    <<: *backend
+    environment:
+      <<: *app-env
+      DB_POOL_SIZE: 1
+      DB_MAX_OVERFLOW: 0
+    profiles: [scheduler]
+    mem_limit: 128m
+    cpus: 0.1
+    command: [uv, run, --frozen, celery, -A, backend.app.extensions.worker:celery_app, beat, --loglevel=info, --schedule=/tmp/celerybeat-schedule]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  web:
+    mem_limit: 128m
+    cpus: 0.15
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.frontend
+    ports:
+      - '${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  postgres:
+  redis:
+  media:

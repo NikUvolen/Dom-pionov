@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from dom-pionov!")
+"""Project package; server and management commands are under backend.app."""

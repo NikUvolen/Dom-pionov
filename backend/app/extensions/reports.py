@@ -101,19 +101,25 @@ def build_report(
             Order.id.in_(
                 select(FlowerReservation.order_id)
                 .join(CutBatch, CutBatch.id == FlowerReservation.batch_id)
-                .where(CutBatch.plot_id == plot_id)
+                .join(OrderFlower, OrderFlower.id == FlowerReservation.flower_id)
+                .join(OrderItem, OrderItem.id == OrderFlower.item_id)
+                .where(CutBatch.plot_id == plot_id, OrderItem.active.is_(True))
             )
         )
     if kind:
         stmt = stmt.where(
-            Order.id.in_(select(OrderItem.order_id).where(OrderItem.kind == kind))
+            Order.id.in_(
+                select(OrderItem.order_id).where(
+                    OrderItem.kind == kind, OrderItem.active.is_(True)
+                )
+            )
         )
     if variety_id:
         stmt = stmt.where(
             Order.id.in_(
                 select(OrderItem.order_id)
                 .join(OrderFlower, OrderFlower.item_id == OrderItem.id)
-                .where(OrderFlower.variety_id == variety_id)
+                .where(OrderFlower.variety_id == variety_id, OrderItem.active.is_(True))
             )
         )
     order_ids = stmt.with_only_columns(Order.id).subquery()
@@ -138,32 +144,44 @@ def build_report(
         )
         stmt = stmt.where(column >= lower, column < upper)
     else:
-        net = func.sum(
-            case((Payment.kind == "PAYMENT", Payment.amount), else_=-Payment.amount)
+        running = (
+            select(
+                Payment.order_id.label("order_id"),
+                Payment.received_at.label("received_at"),
+                func.sum(
+                    case(
+                        (Payment.kind == "PAYMENT", Payment.amount),
+                        else_=-Payment.amount,
+                    )
+                )
+                .over(
+                    partition_by=Payment.order_id,
+                    order_by=(Payment.received_at, Payment.id),
+                    rows=(None, 0),
+                )
+                .label("balance"),
+            )
+            .where(Payment.order_id.in_(select(order_ids.c.id)))
+            .subquery()
         )
-        totals = (
-            select(Payment.order_id.label("order_id"), net.label("net"))
-            .group_by(Payment.order_id)
+        settlements = (
+            select(running.c.order_id, func.min(running.c.received_at).label("paid_at"))
+            .join(Order, Order.id == running.c.order_id)
+            .where(running.c.balance >= Order.total)
+            .group_by(running.c.order_id)
             .subquery()
         )
         unknown = (
             db.scalar(
                 select(func.count())
-                .select_from(Order)
-                .outerjoin(totals, totals.c.order_id == Order.id)
-                .where(
-                    Order.id.in_(select(order_ids.c.id)),
-                    func.coalesce(totals.c.net, 0) < Order.total,
-                )
+                .select_from(order_ids)
+                .outerjoin(settlements, settlements.c.order_id == order_ids.c.id)
+                .where(settlements.c.paid_at.is_(None))
             )
             or 0
         )
-        stmt = stmt.where(
-            Order.id.in_(
-                select(Payment.order_id).where(
-                    Payment.received_at >= lower, Payment.received_at < upper
-                )
-            )
+        stmt = stmt.join(settlements, settlements.c.order_id == Order.id).where(
+            settlements.c.paid_at >= lower, settlements.c.paid_at < upper
         )
     orders = db.scalars(stmt.limit(10001)).all()
     if len(orders) > 10000:
@@ -193,10 +211,8 @@ def build_report(
         for payment in by_order[order.id]:
             previous = balance
             balance += payment.amount if payment.kind == "PAYMENT" else -payment.amount
-            if previous < order.total <= balance:
+            if paid_at is None and previous < order.total <= balance:
                 paid_at = aware(payment.received_at)
-            elif balance < order.total:
-                paid_at = None
         return paid_at
 
     selected = []
@@ -209,7 +225,7 @@ def build_report(
         select(OrderItem, OrderFlower, Variety)
         .join(OrderFlower, OrderFlower.item_id == OrderItem.id)
         .join(Variety, Variety.id == OrderFlower.variety_id)
-        .where(OrderItem.order_id.in_(ids))
+        .where(OrderItem.order_id.in_(ids), OrderItem.active.is_(True))
         .limit(50001)
     ).all()
     if len(item_rows) > 50000:
@@ -245,7 +261,13 @@ def build_report(
         for reservation, batch in db.execute(
             select(FlowerReservation, CutBatch)
             .join(CutBatch, CutBatch.id == FlowerReservation.batch_id)
-            .where(FlowerReservation.order_id.in_(ids), CutBatch.plot_id == plot_id)
+            .join(OrderFlower, OrderFlower.id == FlowerReservation.flower_id)
+            .join(OrderItem, OrderItem.id == OrderFlower.item_id)
+            .where(
+                FlowerReservation.order_id.in_(ids),
+                CutBatch.plot_id == plot_id,
+                OrderItem.active.is_(True),
+            )
         ):
             plot_quantities[reservation.flower_id] += reservation.quantity
         if any(returned_by_flower[fid][0] for fid in plot_quantities):
@@ -266,6 +288,12 @@ def build_report(
         and (not plot_id or plot_quantities[row.OrderFlower.id])
     ]
     filtered = bool(variety_id or kind or plot_id)
+    flower_attribution = bool(variety_id or plot_id)
+    decoration_by_order = defaultdict(Decimal)
+    if not flower_attribution:
+        matching_items = {item.id: item for item, _, _ in item_rows}
+        for item in matching_items.values():
+            decoration_by_order[item.order_id] += item.decoration_total or Decimal(0)
     order_revenue = {
         o.id: (
             sum(
@@ -276,6 +304,7 @@ def build_report(
                 ),
                 Decimal(0),
             )
+            + decoration_by_order[o.id]
             if filtered
             else o.goods_total - returned_by_order[o.id]
         )
@@ -313,6 +342,17 @@ def build_report(
         customer["orders"] += 1
         customer["revenue"] += order_revenue[order.id]
         channels[order.channel] = channels.get(order.channel, 0) + 1
+    point_by_order = {}
+    for order, moment in selected:
+        day = moment.astimezone(ZoneInfo("Asia/Irkutsk")).date()
+        if group_by == "week":
+            day -= timedelta(days=day.weekday())
+        elif group_by == "month":
+            day = day.replace(day=1)
+        point_by_order[order.id] = day.isoformat()
+    variety_orders, bouquet_orders = defaultdict(set), defaultdict(set)
+    stem_series = {}
+    favorites = defaultdict(lambda: defaultdict(int))
     item_ids = set()
     for item, flower, variety in item_rows:
         customer = customers[orders_by_id[item.order_id].customer_id]
@@ -328,13 +368,90 @@ def build_report(
         entry["revenue"] = str(
             Decimal(entry.get("revenue", "0")) + line_amount[flower.id]
         )
-        b = bouquets.setdefault(item.kind, {"kind": item.kind, "items": 0, "stems": 0})
+        net_stems = (
+            plot_quantities[flower.id] if plot_id else flower.quantity
+        ) - returned_by_flower[flower.id][0]
+        favorites[orders_by_id[item.order_id].customer_id][variety.name] += net_stems
+        stem_point = stem_series.setdefault(
+            (point_by_order[item.order_id], variety.id),
+            {
+                "date": point_by_order[item.order_id],
+                "variety_id": variety.id,
+                "name": variety.name,
+                "stems": 0,
+            },
+        )
+        stem_point["stems"] += net_stems
+        variety_orders[variety.id].add(item.order_id)
+        bouquet_orders[item.kind].add(item.order_id)
+        point = series[point_by_order[item.order_id]]
+        point["stems"] = point.get("stems", 0) + net_stems
+        b = bouquets.setdefault(
+            item.kind,
+            {"kind": item.kind, "items": 0, "stems": 0, "revenue": Decimal(0)},
+        )
+        b["revenue"] += line_amount[flower.id]
         b["stems"] += (
             plot_quantities[flower.id] if plot_id else flower.quantity
         ) - returned_by_flower[flower.id][0]
         if item.id not in item_ids:
             b["items"] += 1
             item_ids.add(item.id)
+            # New rows have immutable customer-facing decoration snapshots; old
+            # rows without that information are explicitly marked as unknown.
+            decoration = getattr(item, "decoration_total", None)
+            if not flower_attribution and decoration is not None:
+                b["revenue"] += decoration
+            elif (
+                not filtered
+                and orders_by_id[item.order_id].goods_total
+                != orders_by_id[item.order_id].flower_total
+                - orders_by_id[item.order_id].discount_amount
+            ):
+                b["unknown_decoration_items"] = b.get("unknown_decoration_items", 0) + 1
+    flower_revenue = sum(
+        (Decimal(entry["revenue"]) for entry in varieties.values()), Decimal(0)
+    )
+    for vid, entry in varieties.items():
+        entry["orders"] = len(variety_orders[vid])
+        entry["share_percent"] = (
+            str(
+                (Decimal(entry["revenue"]) * 100 / flower_revenue).quantize(
+                    Decimal(".01")
+                )
+            )
+            if flower_revenue
+            else None
+        )
+    for bouquet_kind, entry in bouquets.items():
+        entry["orders"] = len(bouquet_orders[bouquet_kind])
+        entry["average_bouquet"] = (
+            str((entry["revenue"] / entry["items"]).quantize(Decimal(".01")))
+            if entry["items"]
+            else None
+        )
+        entry["revenue"] = str(entry["revenue"])
+    channel_rows = [
+        {
+            "channel": channel,
+            "orders": count,
+            "revenue": str(
+                sum(
+                    (order_revenue[o.id] for o, _ in selected if o.channel == channel),
+                    Decimal(0),
+                )
+            ),
+            "custom_orders": len(
+                {
+                    item.order_id
+                    for item, _, _ in item_rows
+                    if item.kind == "CUSTOM"
+                    and orders_by_id[item.order_id].channel == channel
+                }
+            ),
+        }
+        for channel, count in channels.items()
+    ]
     relevant_payments = [
         p
         for p in payments
@@ -354,6 +471,15 @@ def build_report(
     for customer in customers.values():
         user = customer_map.get(customer["customer_id"])
         customer["name"] = user.name if user else None
+        customer["average_order"] = str(
+            average_order(customer["revenue"], customer["orders"])
+        )
+        counts = favorites[customer["customer_id"]]
+        customer["favorite_variety"] = (
+            min(counts, key=lambda name: (-counts[name], name))
+            if counts and max(counts.values()) > 0
+            else None
+        )
         customer["revenue"] = str(customer["revenue"])
     for point in series.values():
         point["revenue"] = str(point["revenue"])
@@ -560,7 +686,7 @@ def build_report(
         "filters": filters,
         "legacy": legacy,
         "attribution_note": "Выручка по сортам, типам и участкам включает только цветы после скидки; оформление и такси исключены."
-        if filtered
+        if flower_attribution
         else "Выручка товаров включает оформление, но не стоимость такси.",
         "summary": {
             "revenue": str(revenue.quantize(Decimal(".01")))
@@ -581,7 +707,14 @@ def build_report(
             if plan_deviation is not None
             else None,
         },
-        "series": list(series.values()) if view != "payments" else [],
+        "series": sorted(series.values(), key=lambda point: point["date"])
+        if view != "payments"
+        else [],
+        "stem_series": sorted(
+            stem_series.values(), key=lambda point: (point["date"], point["variety_id"])
+        )
+        if view != "payments"
+        else [],
         "customers": list(customers.values()) if view != "payments" else [],
         "varieties": list(varieties.values()) if view != "payments" else [],
         "bouquets": list(bouquets.values()) if view != "payments" else [],
@@ -598,7 +731,7 @@ def build_report(
         if plan_obj
         else [],
         "payments": [{"received": str(received), "refunded": str(refunded)}],
-        "channels": [{"channel": c, "orders": n} for c, n in channels.items()],
+        "channels": channel_rows,
         "preorders": forecasts,
         "unknown_dates": unknown,
     }

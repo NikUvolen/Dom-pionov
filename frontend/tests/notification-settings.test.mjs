@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {notificationToggle} from '../src/components/notification-settings.mjs';
+test('не отправляет согласие пока Telegram не привязан',async()=>{let calls=0;await assert.rejects(notificationToggle({linked:false,enabled:false},true,async()=>{calls++;}),/Привяжите Telegram/);assert.equal(calls,0);});
+test('сохраняет настройку сервером и возвращает подтверждённое значение',async()=>{let sent;const state=await notificationToggle({linked:true,enabled:false},true,async body=>{sent=body;return {linked:true,enabled:true};});assert.deepEqual(sent,{enabled:true});assert.equal(state.enabled,true);});

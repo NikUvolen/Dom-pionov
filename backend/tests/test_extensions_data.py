@@ -491,3 +491,16 @@ def test_telegram_checkout_rechecks_accepted_price_inside_service(monkeypatch):
         orders = db.scalars(select(Order)).all()
         assert orders == [], "An unaccepted new price must not create a Telegram order"
         assert db.scalar(select(CutBatch)).reserved == 0
+
+
+def test_polling_offset_resumes_after_persisted_update():
+    from backend.app.extensions.models import TelegramUpdate
+    from backend.app.extensions.polling import next_offset
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        assert next_offset(db) == 0
+        db.add(TelegramUpdate(id=42))
+        db.commit()
+        assert next_offset(db) == 43

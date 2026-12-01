@@ -1,0 +1,6 @@
+function periods(filter){if(!filter?.start||!filter?.end)return [];const start=new Date(`${filter.start}T00:00:00Z`),end=new Date(`${filter.end}T00:00:00Z`);if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start>end)return [];const group=filter.group_by;if(group==='week')start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);if(group==='month')start.setUTCDate(1);const dates=[];while(start<=end&&dates.length<10000){dates.push(start.toISOString().slice(0,10));if(group==='month')start.setUTCMonth(start.getUTCMonth()+1);else start.setUTCDate(start.getUTCDate()+(group==='week'?7:1));}return dates;}
+export function stemChartData(rows,filter){
+ if(!rows.length)return {dates:[],series:[]};const dates=[...new Set([...periods(filter),...rows.map(row=>row.date)])].sort();const groups=new Map();
+ for(const row of rows){if(!groups.has(row.variety_id))groups.set(row.variety_id,{id:row.variety_id,name:row.name,totals:new Map()});const group=groups.get(row.variety_id);group.totals.set(row.date,(group.totals.get(row.date)||0)+row.stems);}
+ const series=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.id-b.id).map(group=>({id:group.id,name:group.name,values:dates.map(date=>group.totals.get(date)||0)}));return {dates,series};
+}

@@ -30,9 +30,6 @@ dependencies = [
     "uvicorn[standard]>=0.55.0",
 ]
 
-[project.scripts]
-dom-pionov = "dom_pionov:main"
-
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
@@ -48,3 +45,15 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Header", "fastapi.Cookie", "fastapi.Query"]
+
+[[tool.mypy.overrides]]
+module = ["openpyxl.*", "reportlab.*", "celery.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["backend/tests"]

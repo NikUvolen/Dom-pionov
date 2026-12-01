@@ -2,3 +2,4 @@ const fields={plots:['code','note'],bushes:['code','plot_id','variety_id','activ
 export function editPayload(kind,row){if(!fields[kind])throw Error('Неизвестный справочник');return Object.fromEntries(fields[kind].map(key=>[key,row[key]??null]));}
 export function recoveryPayload(mode,data){return mode==='request'?{phone:data.phone}:{token:data.token,password:data.password};}
 export function customizeItem(item){const {template_id,...rest}=item;return {...rest,kind:'CUSTOM',source:'MANUAL'};}
+export function recoveryTokenFromHash(hash){return new URLSearchParams(hash.startsWith('#')?hash.slice(1):hash).get('token')||'';}

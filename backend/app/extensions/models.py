@@ -61,6 +61,9 @@ class TelegramVerification(Base):
 
 class TelegramLink(Base):
     __tablename__ = "telegram_links"
+    notifications_enabled: Mapped[bool] = mapped_column(
+        default=True, server_default="true"
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(Integer, unique=True)
     telegram_id: Mapped[str] = mapped_column(String(40), unique=True)

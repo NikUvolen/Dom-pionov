@@ -73,3 +73,13 @@ def import_rows(db: Session, source: str, rows: list[dict]) -> int:
     db.add_all(new)
     db.flush()
     return len(new)
+
+
+def commit_import_rows(db: Session, source: str, rows: list[dict]) -> int:
+    try:
+        count = import_rows(db, source, rows)
+        db.commit()
+        return count
+    except Exception:
+        db.rollback()
+        raise

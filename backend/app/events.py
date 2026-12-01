@@ -1,5 +1,6 @@
 import logging
 
+from kombu.exceptions import OperationalError as BrokerError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,7 +18,7 @@ def order_event(db: Session, order: Order, event_key: str, text: str) -> int | N
     link = db.scalar(
         select(TelegramLink).where(TelegramLink.user_id == customer.user_id)
     )
-    if not link:
+    if not link or not link.notifications_enabled:
         return None
     event = enqueue(db, recipient=link.chat_id, text=text, event_key=event_key)
     db.flush()
@@ -31,7 +32,7 @@ def dispatch(event_id: int | None) -> None:
         from .extensions.worker import send
 
         send.delay(event_id)
-    except (OSError, TimeoutError, ConnectionError):
+    except OSError, TimeoutError, ConnectionError, BrokerError:
         logger.warning(
             "Broker unavailable; outbox event %s will be recovered", event_id
         )

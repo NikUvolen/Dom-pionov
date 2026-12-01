@@ -1,0 +1,1 @@
+export function notificationToggle(state:{linked:boolean;enabled:boolean},enabled:boolean,save:(body:{enabled:boolean})=>Promise<{linked:boolean;enabled:boolean}>):Promise<{linked:boolean;enabled:boolean}>;

@@ -42,3 +42,6 @@ app.include_router(social_router, prefix="/api/v1")
 from .recommendations import router as recommendations_router
 
 app.include_router(recommendations_router, prefix="/api/v1")
+from .notification_preferences import router as notification_preferences_router
+
+app.include_router(notification_preferences_router, prefix="/api/v1")

@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .inventory_lock import lock_inventory
 from .models import Order, Setting, User
 from .order_service import paid_total, transition
 
@@ -18,6 +19,7 @@ def expire_unpaid(db: Session, actor: User, *, now: datetime | None = None) -> i
     ).all()
     count = 0
     for order_id in candidates:
+        lock_inventory(db)
         order = db.scalar(
             select(Order).where(Order.id == order_id).with_for_update(skip_locked=True)
         )

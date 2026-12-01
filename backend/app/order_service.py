@@ -4,10 +4,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from .events import dispatch, order_event, seller_event
+from .inventory_lock import lock_inventory
 from .models import (
     BouquetTemplate,
     BouquetTemplateFlower,
@@ -26,6 +27,7 @@ from .models import (
     OrderItem,
     Payment,
     Recommendation,
+    SalesReturn,
     Setting,
     User,
     Variety,
@@ -56,11 +58,40 @@ def calculate(
     customer = customer_override or db.scalar(
         select(Customer).where(Customer.user_id == user.id)
     )
+    # A qualifying prior purchase is completed, still has goods after product
+    # returns, and its remaining collectible total is fully paid (including taxi).
+    net_paid = (
+        select(
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Payment.kind == "PAYMENT", Payment.amount),
+                        (Payment.kind == "REFUND", -Payment.amount),
+                        else_=0,
+                    )
+                ),
+                0,
+            )
+        )
+        .where(Payment.order_id == Order.id)
+        .correlate(Order)
+        .scalar_subquery()
+    )
+    goods_returned = (
+        select(func.coalesce(func.sum(SalesReturn.amount), 0))
+        .where(SalesReturn.order_id == Order.id)
+        .correlate(Order)
+        .scalar_subquery()
+    )
     completed = (
         (
             db.scalar(
                 select(func.count(Order.id)).where(
-                    Order.customer_id == customer.id, Order.status == "COMPLETED"
+                    Order.customer_id == customer.id,
+                    Order.status == "COMPLETED",
+                    Order.goods_total - goods_returned > 0,
+                    net_paid > 0,
+                    net_paid >= Order.total - goods_returned,
                 )
             )
             or 0
@@ -168,6 +199,7 @@ def create_order(
     commit: bool = True,
     quote_token: str | None = None,
 ) -> Order:
+    lock_inventory(db)
     digest = hashlib.sha256(
         (
             data.model_dump_json(exclude={"quote_token", "customer_id"}) + ":" + channel
@@ -275,6 +307,29 @@ def create_order(
         ):
             raise HTTPException(409, "Подбор недоступен")
         recommendation.order_id = order.id
+    allocate_composition(db, data, quote, order)
+    db.add(OrderHistory(order_id=order.id, status=order.status, actor_id=user.id))
+    event_id = order_event(
+        db, order, f"order:{order.id}:created", f"Создан заказ №{order.id}"
+    )
+    seller_event_id = seller_event(
+        db,
+        event_key=f"order:{order.id}:seller-created",
+        text=f"Новый заказ №{order.id}",
+    )
+    if commit:
+        db.commit()
+        dispatch(event_id)
+        dispatch(seller_event_id)
+        db.refresh(order)
+    else:
+        db.flush()
+    return order
+
+
+def allocate_composition(
+    db: Session, data: CheckoutInput, quote: dict, order: Order
+) -> None:
     # Global stable ordering prevents deadlocks across mixed compositions.
     requirements = []
     mat_requirements = []
@@ -285,6 +340,9 @@ def create_order(
             source=item.source,
             packaging_id=item.packaging_id,
             ribbon_id=item.ribbon_id,
+            decoration_total=money(
+                sum((mat.sale_price * amount for mat, amount in mats), Decimal(0))
+            ),
         )
         db.add(oi)
         db.flush()
@@ -370,6 +428,8 @@ def create_order(
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if mat is None:
+            raise HTTPException(409, "Материал недоступен")
         if mat.stock - mat.reserved < quantity:
             raise HTTPException(409, "Недостаточно материалов")
         mat.reserved += quantity
@@ -381,23 +441,6 @@ def create_order(
                 quantity=quantity,
             )
         )
-    db.add(OrderHistory(order_id=order.id, status=order.status, actor_id=user.id))
-    event_id = order_event(
-        db, order, f"order:{order.id}:created", f"Создан заказ №{order.id}"
-    )
-    seller_event_id = seller_event(
-        db,
-        event_key=f"order:{order.id}:seller-created",
-        text=f"Новый заказ №{order.id}",
-    )
-    if commit:
-        db.commit()
-        dispatch(event_id)
-        dispatch(seller_event_id)
-        db.refresh(order)
-    else:
-        db.flush()
-    return order
 
 
 def transition(
@@ -408,12 +451,16 @@ def transition(
     reason: str | None = None,
     has_photo: bool = False,
 ) -> Order:
-    order = db.scalar(
+    lock_inventory(db)
+    locked_order = db.scalar(
         select(Order)
         .where(Order.id == order.id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
+    if locked_order is None:
+        raise HTTPException(404, "Заказ не найден")
+    order = locked_order
     try:
         next_status(
             order.status,
@@ -469,6 +516,8 @@ def transition(
                     .with_for_update()
                     .execution_options(populate_existing=True)
                 )
+                if batch is None:
+                    raise HTTPException(409, "Партия не найдена")
                 batch.reserved -= r.quantity
                 if target == "ASSEMBLING":
                     batch.stock -= r.quantity
@@ -487,9 +536,11 @@ def transition(
                     .where(HarvestForecast.id == r.forecast_id)
                     .with_for_update()
                 )
+                if forecast is None:
+                    raise HTTPException(409, "Прогноз не найден")
                 forecast.reserved -= r.quantity
             r.active = False
-        for r in db.scalars(
+        for reservation in db.scalars(
             select(MaterialReservation)
             .where(
                 MaterialReservation.order_id == order.id,
@@ -499,24 +550,26 @@ def transition(
         ).all():
             mat = db.scalar(
                 select(Material)
-                .where(Material.id == r.material_id)
+                .where(Material.id == reservation.material_id)
                 .with_for_update()
                 .execution_options(populate_existing=True)
             )
-            mat.reserved -= r.quantity
+            if mat is None:
+                raise HTTPException(409, "Материал недоступен")
+            mat.reserved -= reservation.quantity
             if target == "ASSEMBLING":
-                mat.stock -= r.quantity
+                mat.stock -= reservation.quantity
                 db.add(
                     Movement(
                         material_id=mat.id,
                         order_id=order.id,
                         actor_id=actor.id,
                         kind="ASSEMBLY",
-                        quantity=-r.quantity,
+                        quantity=-reservation.quantity,
                         unit_cost=mat.unit_cost,
                     )
                 )
-            r.active = False
+            reservation.active = False
     order.status = target
     if target == "COMPLETED":
         order.completed_at = datetime.now(UTC)
@@ -533,5 +586,162 @@ def transition(
     )
     db.commit()
     dispatch(event_id)
+    db.refresh(order)
+    return order
+
+
+def replace_composition(
+    db: Session, order_id: int, data: CheckoutInput, actor: User, key: str
+) -> Order:
+    lock_inventory(db)
+    from .models import OrderChange
+    from .quote_token import verify_quote
+
+    if data.edit_order_id != order_id or not data.quote_token:
+        raise HTTPException(422, "Подтвердите расчёт изменения заказа")
+    order = db.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if not order:
+        raise HTTPException(404, "Заказ не найден")
+    digest = hashlib.sha256(
+        data.model_dump_json(exclude={"quote_token", "customer_id"}).encode()
+    ).hexdigest()
+    previous = db.scalar(
+        select(OrderChange).where(
+            OrderChange.order_id == order_id, OrderChange.idempotency_key == key
+        )
+    )
+    if previous:
+        if previous.request_hash != digest:
+            raise HTTPException(409, "Ключ уже использован")
+        return order
+    if order.status not in {"NEW", "AWAITING_PREPAYMENT", "CONFIRMED"}:
+        raise HTTPException(409, "Состав можно изменить только до сборки")
+    if data.desired_date < datetime.now(ZoneInfo("Asia/Irkutsk")).date():
+        raise HTTPException(422, "Дата заказа уже прошла")
+    customer = db.get(Customer, order.customer_id)
+    if not customer:
+        raise HTTPException(409, "Покупатель не найден")
+    ids = sorted({flower.variety_id for item in data.items for flower in item.flowers})
+    db.scalars(
+        select(Variety)
+        .where(Variety.id.in_(ids))
+        .order_by(Variety.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    quote = calculate(db, data, actor, customer)
+    payload = data.model_dump(mode="json", exclude={"quote_token", "customer_id"})
+    summary = {k: v for k, v in quote.items() if k != "resolved"}
+    if not verify_quote(data.quote_token, payload, summary, -customer.id):
+        raise HTTPException(409, "Цена изменилась, подтвердите новый расчёт")
+    paid = paid_total(db, order.id)
+    if quote["total"] < paid:
+        raise HTTPException(409, "Сначала оформите возврат излишне полученной суммы")
+    old_mats = db.scalars(
+        select(MaterialReservation)
+        .where(
+            MaterialReservation.order_id == order.id,
+            MaterialReservation.active.is_(True),
+        )
+        .order_by(MaterialReservation.material_id)
+    ).all()
+    mat_ids = sorted(
+        {r.material_id for r in old_mats}
+        | {m.id for _, _, mats in quote["resolved"] for m, _ in mats}
+    )
+    db.scalars(
+        select(Material)
+        .where(Material.id.in_(mat_ids))
+        .order_by(Material.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    for reservation in old_mats:
+        mat = db.get(Material, reservation.material_id)
+        if not mat:
+            raise HTTPException(409, "Материал не найден")
+        mat.reserved -= reservation.quantity
+        reservation.active = False
+    old_flowers = db.scalars(
+        select(FlowerReservation)
+        .where(
+            FlowerReservation.order_id == order.id, FlowerReservation.active.is_(True)
+        )
+        .order_by(FlowerReservation.batch_id, FlowerReservation.id)
+    ).all()
+    for flower_reservation in old_flowers:
+        if flower_reservation.batch_id is not None:
+            batch = db.scalar(
+                select(CutBatch)
+                .where(CutBatch.id == flower_reservation.batch_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if not batch:
+                raise HTTPException(409, "Партия не найдена")
+            batch.reserved -= flower_reservation.quantity
+        else:
+            forecast = db.scalar(
+                select(HarvestForecast)
+                .where(HarvestForecast.id == flower_reservation.forecast_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            if not forecast:
+                raise HTTPException(409, "Прогноз не найден")
+            forecast.reserved -= flower_reservation.quantity
+        flower_reservation.active = False
+    for old_item in db.scalars(
+        select(OrderItem).where(
+            OrderItem.order_id == order.id, OrderItem.active.is_(True)
+        )
+    ).all():
+        old_item.active = False
+    for field in (
+        "flower_total",
+        "discount_percent",
+        "discount_amount",
+        "goods_total",
+        "total",
+        "prepayment_required",
+    ):
+        setattr(order, field, quote[field])
+    for field in (
+        "fulfillment",
+        "desired_date",
+        "recipient_name",
+        "recipient_phone",
+        "address",
+        "comment",
+    ):
+        setattr(order, field, getattr(data, field))
+    order.resource_status = "ALLOCATED"
+    order.status = (
+        "CONFIRMED" if paid >= order.prepayment_required else "AWAITING_PREPAYMENT"
+    )
+    db.flush()
+    allocate_composition(db, data, quote, order)
+    db.add(
+        OrderChange(
+            order_id=order.id,
+            idempotency_key=key,
+            request_hash=digest,
+            actor_id=actor.id,
+        )
+    )
+    db.add(
+        OrderHistory(
+            order_id=order.id,
+            status=order.status,
+            actor_id=actor.id,
+            reason="Изменён состав заказа",
+        )
+    )
+    db.commit()
     db.refresh(order)
     return order

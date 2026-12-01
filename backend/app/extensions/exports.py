@@ -39,6 +39,54 @@ LABELS = {
     "refunded": "Возвращено, руб.",
 }
 
+LABELS.update(
+    {
+        "order_sum": "Сумма заказов, руб.",
+        "favorite_variety": "Любимый сорт",
+        "average_bouquet": "Средняя стоимость букета, руб.",
+        "share_percent": "Доля цветочной выручки, %",
+        "custom_orders": "Заказы с индивидуальным букетом",
+        "unknown_decoration_items": "Позиции без известной цены оформления",
+        "plan": "План сезона, руб.",
+        "plan_actual": "Факт сезона, руб.",
+        "plan_percent": "Выполнение плана, %",
+        "plan_deviation": "Отклонение, руб.",
+        "customer_id": "Покупатель",
+        "items": "Букеты, шт.",
+        "opening": "Остаток на начало",
+        "consumed": "Расход, в единицах материала",
+        "adjustment": "Корректировки",
+        "closing": "Остаток на конец",
+        "unit_cost": "Учётная цена за единицу, руб.",
+        "spent": "Расход материалов, руб.",
+        "batch_id": "Партия",
+        "plot_id": "Участок",
+        "cut_date": "Дата срезки",
+        "reserved": "Резерв",
+        "year": "Год",
+        "bush_count": "Кусты, шт.",
+        "per_bush": "План на куст, руб.",
+        "total": "Итого, руб.",
+        "start_date": "Начало периода",
+        "end_date": "Конец периода",
+        "quantity": "Количество",
+        "id": "Номер",
+        "status": "Состояние",
+        "dated_stems": "Стебли с известной датой, шт.",
+        "known_amount": "Известная сумма, руб.",
+        "unknown_amount_records": "Записи без суммы",
+        "unknown_date_records": "Записи без даты",
+        "note": "Примечание",
+    }
+)
+
+
+def heading(key: str, section: str = "") -> str:
+    if key == "received" and section in {"materials", "Расходники"}:
+        return "Приход, в единицах материала"
+    return LABELS.get(key, key)
+
+
 SECTIONS = {
     "legacy": "Исторические продажи",
     "customers": "Покупатели",
@@ -51,7 +99,35 @@ SECTIONS = {
     "channels": "Каналы",
     "preorders": "Предзаказы",
     "series": "Динамика",
+    "stem_series": "Динамика стеблей",
 }
+
+
+def report_value(key: str, value):
+    labels = {
+        "basis": {
+            "completed": "Выполнение",
+            "created": "Оформление",
+            "paid": "Полный расчёт",
+        },
+        "view": {"sales": "Продажи", "orders": "Заказы", "payments": "Платежи"},
+        "group_by": {"day": "День", "week": "Неделя", "month": "Месяц"},
+        "channel": {
+            "WEB": "Сайт",
+            "TELEGRAM": "Telegram",
+            "PHONE": "Телефон",
+            "IN_PERSON": "Лично",
+        },
+        "kind": {"STEMS": "Поштучно", "CUSTOM": "Индивидуальный", "READY": "Готовый"},
+        "status": {
+            "COMPLETED": "Выполнен",
+            "CANCELLED": "Отменён",
+            "CONFIRMED": "Подтверждён",
+            "ASSEMBLING": "Сборка",
+            "AWAITING_PREPAYMENT": "Ожидает предоплаты",
+        },
+    }
+    return labels.get(key, {}).get(str(value), value)
 
 
 def _cell(value):
@@ -79,9 +155,9 @@ def export_xlsx(payload: dict) -> bytes:
     sheet.title = "Обзор"
     sheet.append(["Фильтр", "Значение"])
     for key, value in payload.get("filters", {}).items():
-        sheet.append([LABELS.get(key, key), _cell(value)])
+        sheet.append([LABELS.get(key, key), _cell(report_value(key, value))])
     for key, value in payload.get("summary", {}).items():
-        sheet.append([LABELS.get(key, key), _cell(value)])
+        sheet.append([LABELS.get(key, key), _cell(report_value(key, value))])
     sheet.freeze_panes = "A2"
     for key, title in SECTIONS.items():
         rows = payload.get(key, [])
@@ -95,10 +171,10 @@ def export_xlsx(payload: dict) -> bytes:
             dict.fromkeys(k for row in rows if isinstance(row, dict) for k in row)
         )
         if keys:
-            section.append([LABELS.get(key, key) for key in keys])
+            section.append([heading(column, key) for column in keys])
             for row in rows:
                 if isinstance(row, dict):
-                    section.append([_cell(row.get(k)) for k in keys])
+                    section.append([_cell(report_value(k, row.get(k))) for k in keys])
             section.auto_filter.ref = (
                 f"A1:{get_column_letter(len(keys))}{section.max_row}"
             )
@@ -120,10 +196,35 @@ def _font():
     raise RuntimeError("Не найден шрифт кириллицы; задайте REPORT_FONT_PATH")
 
 
+def chart_points(points: list[dict]) -> list[dict]:
+    """Compact long periods without silently dropping dates or monetary sums."""
+    ordered = sorted(points, key=lambda point: str(point.get("date", "")))
+    step = max(1, (len(ordered) + 11) // 12)
+    result = []
+    for offset in range(0, len(ordered), step):
+        group = ordered[offset : offset + step]
+        first, last = str(group[0].get("date", "")), str(group[-1].get("date", ""))
+        result.append(
+            {
+                "date": first if first == last else f"{first} — {last}",
+                "revenue": str(
+                    sum(
+                        (Decimal(str(point.get("revenue", 0))) for point in group),
+                        Decimal(0),
+                    )
+                ),
+            }
+        )
+    return result
+
+
 def export_pdf(payload: dict) -> bytes:
     out = BytesIO()
     font = _font()
     style = ParagraphStyle("report", fontName=font, fontSize=8, leading=11)
+    section_style = ParagraphStyle(
+        "section", parent=style, keepWithNext=True, spaceBefore=8
+    )
     story = [
         Paragraph(
             "Дом пионов — отчёт",
@@ -136,13 +237,13 @@ def export_pdf(payload: dict) -> bytes:
             "Сформирован: " + datetime.now(UTC).strftime("%d.%m.%Y %H:%M UTC"), style
         )
     )
-    points = payload.get("series", [])
+    points = chart_points(payload.get("series", []))
     if points:
         drawing = Drawing(500, 160)
         chart = VerticalBarChart()
         chart.x, chart.y, chart.width, chart.height = 45, 30, 430, 110
-        chart.data = [[float(p.get("revenue", 0)) for p in points[:12]]]
-        chart.categoryAxis.categoryNames = [str(p.get("date", "")) for p in points[:12]]
+        chart.data = [[float(p.get("revenue", 0)) for p in points]]
+        chart.categoryAxis.categoryNames = [str(p.get("date", "")) for p in points]
         chart.bars[0].fillColor = colors.HexColor("#9a556b")
         chart.categoryAxis.labels.fontName = font
         chart.categoryAxis.labels.fontSize = 6
@@ -164,12 +265,15 @@ def export_pdf(payload: dict) -> bytes:
         )
         if not keys:
             continue
-        story.append(Paragraph(escape(section), style))
+        story.append(Paragraph(escape(section), section_style))
         if len(keys) > 6:
             data = [[Paragraph("Показатель", style), Paragraph("Значение", style)]] + [
                 [
-                    Paragraph(escape(LABELS.get(str(k), str(k))), style),
-                    Paragraph(escape(str(v if v is not None else "—")), style),
+                    Paragraph(escape(heading(str(k), section)), style),
+                    Paragraph(
+                        escape(str(report_value(str(k), v) if v is not None else "—")),
+                        style,
+                    ),
                 ]
                 for row in rows
                 if isinstance(row, dict)
@@ -178,11 +282,17 @@ def export_pdf(payload: dict) -> bytes:
             widths = [170.0, 340.0]
         else:
             data = [
-                [Paragraph(escape(LABELS.get(str(k), str(k))), style) for k in keys]
+                [Paragraph(escape(heading(str(k), section)), style) for k in keys]
             ] + [
                 [
                     Paragraph(
-                        escape(str(row.get(k) if row.get(k) is not None else "—")),
+                        escape(
+                            str(
+                                report_value(str(k), row.get(k))
+                                if row.get(k) is not None
+                                else "—"
+                            )
+                        ),
                         style,
                     )
                     for k in keys

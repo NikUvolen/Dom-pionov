@@ -1,9 +1,8 @@
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,8 +11,8 @@ from backend.app.db import get_db
 
 from .export_lock import export_guard
 from .exports import export_pdf, export_xlsx
-from .imports import import_rows, validate_rows
-from .models import Outbox
+from .imports import commit_import_rows, validate_rows
+from .notification_service import list_notifications, retry_notification
 from .reports import build_report
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_seller)])
@@ -31,7 +30,7 @@ def report_data(
     variety_id: int | None = None,
     kind: str | None = None,
     plot_id: int | None = None,
-    db: Session = Depends(get_db),  # noqa: B008
+    db: Session = Depends(get_db),
 ) -> dict:
     try:
         payload = build_report(
@@ -55,7 +54,7 @@ def report_data(
 
 
 @router.get("/reports")
-def report(data: dict = Depends(report_data)) -> dict:  # noqa: B008
+def report(data: dict = Depends(report_data)) -> dict:
     return data
 
 
@@ -67,7 +66,7 @@ def export_slot(db: Annotated[Session, Depends(get_db)]):
 @router.get("/reports/export", dependencies=[Depends(export_slot)])
 def report_export(
     format: Literal["pdf", "xlsx"],
-    data: dict = Depends(report_data),  # noqa: B008
+    data: dict = Depends(report_data),
 ) -> Response:
     try:
         content = export_pdf(data) if format == "pdf" else export_xlsx(data)
@@ -97,10 +96,9 @@ def preview(data: ImportRequest) -> dict:
 
 
 @router.post("/imports/commit", dependencies=[Depends(csrf)])
-def commit_import(data: ImportRequest, db: Session = Depends(get_db)) -> dict:  # noqa: B008
+def commit_import(data: ImportRequest, db: Session = Depends(get_db)) -> dict:
     try:
-        count = import_rows(db, data.source, data.rows)
-        db.commit()
+        count = commit_import_rows(db, data.source, data.rows)
     except ValueError as exc:
         db.rollback()
         raise HTTPException(422, str(exc)) from exc
@@ -111,30 +109,10 @@ def commit_import(data: ImportRequest, db: Session = Depends(get_db)) -> dict:  
 
 
 @router.get("/notifications")
-def notifications(db: Session = Depends(get_db)) -> list[dict]:  # noqa: B008
-    rows = db.scalars(select(Outbox).order_by(Outbox.id.desc()).limit(200)).all()
-    return [
-        {
-            "id": r.id,
-            "status": r.status,
-            "attempts": r.attempts,
-            "last_error": r.last_error,
-            "created_at": r.created_at,
-            "next_attempt_at": r.next_attempt_at,
-        }
-        for r in rows
-    ]
+def notifications(db: Session = Depends(get_db)) -> list[dict]:
+    return list_notifications(db)
 
 
 @router.post("/notifications/{event_id}/retry", dependencies=[Depends(csrf)])
-def retry(event_id: int, db: Session = Depends(get_db)) -> dict:  # noqa: B008
-    event = db.scalar(select(Outbox).where(Outbox.id == event_id).with_for_update())
-    if event is None:
-        raise HTTPException(404, "Уведомление не найдено")
-    if event.status != "FAILED":
-        raise HTTPException(409, "Повтор доступен только для сообщения с ошибкой")
-    event.status = "RETRY"
-    event.attempts = 0
-    event.next_attempt_at = datetime.now(UTC)
-    db.commit()
-    return {"id": event.id, "status": event.status}
+def retry(event_id: int, db: Session = Depends(get_db)) -> dict:
+    return retry_notification(db, event_id)

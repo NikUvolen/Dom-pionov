@@ -344,6 +344,19 @@ def test_variety_filter_allocates_discount_and_deducts_goods_return():
         )
         assert Decimal(report["summary"]["revenue"]) == 0
         assert report["summary"]["stems"] == 0
+        full = build_report(db, start=date(2026, 6, 1), end=date(2026, 6, 30))
+        assert Decimal(full["customers"][0]["average_order"]) == 90
+        assert full["customers"][0]["favorite_variety"] == "B"
+        assert Decimal(full["bouquets"][0]["revenue"]) == 90
+        assert Decimal(full["bouquets"][0]["average_bouquet"]) == 90
+        assert full["varieties"][1]["orders"] == 1
+        assert Decimal(full["varieties"][1]["share_percent"]) == 100
+        assert full["series"][0]["stems"] == 1
+        assert sum(row["stems"] for row in full["stem_series"]) == 1
+        assert (
+            next(row["stems"] for row in full["stem_series"] if row["name"] == "B") == 1
+        )
+        assert Decimal(full["channels"][0]["revenue"]) == 90
 
 
 def test_discount_allocation_never_overallocates_and_is_deterministic():
@@ -581,3 +594,163 @@ def test_postgresql_export_lock_is_shared_between_connections():
     with export_guard(engine):
         pass
     engine.dispose()
+
+
+def test_paid_basis_keeps_original_settlement_date_after_cash_refund():
+    from datetime import UTC, datetime
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.db import Base
+    from backend.app.extensions.reports import build_report
+    from backend.app.models import Customer, Order, Payment, User
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        user = User(phone="+79990000001", name="Демо", password_hash="x", role="SELLER")
+        db.add(user)
+        db.flush()
+        customer = Customer(phone=user.phone, name="Демо", user_id=user.id)
+        db.add(customer)
+        db.flush()
+        order = Order(
+            customer_id=customer.id,
+            idempotency_key="paid-refund",
+            request_hash="h",
+            status="COMPLETED",
+            resource_status="ALLOCATED",
+            channel="WEB",
+            fulfillment="PICKUP",
+            desired_date=date(2026, 6, 1),
+            flower_total=100,
+            discount_amount=0,
+            discount_percent=0,
+            goods_total=100,
+            total=100,
+            prepayment_required=0,
+            created_at=datetime(2026, 6, 1, tzinfo=UTC),
+            completed_at=datetime(2026, 6, 1, tzinfo=UTC),
+        )
+        db.add(order)
+        db.flush()
+        db.add_all(
+            [
+                Payment(
+                    order_id=order.id,
+                    amount=100,
+                    method="CASH",
+                    kind="PAYMENT",
+                    actor_id=user.id,
+                    idempotency_key="p",
+                    received_at=datetime(2026, 6, 1, tzinfo=UTC),
+                ),
+                Payment(
+                    order_id=order.id,
+                    amount=10,
+                    method="CASH",
+                    kind="REFUND",
+                    actor_id=user.id,
+                    idempotency_key="r",
+                    reason="Демо возврат",
+                    received_at=datetime(2026, 6, 2, tzinfo=UTC),
+                ),
+            ]
+        )
+        db.commit()
+        report = build_report(
+            db, start=date(2026, 6, 1), end=date(2026, 6, 1), basis="paid"
+        )
+        assert report["summary"]["orders"] == 1
+
+
+def test_export_material_receipts_have_quantity_units_not_rubles():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from backend.app.extensions.exports import export_xlsx
+
+    payload = {
+        "filters": {},
+        "summary": {"plan_actual": "150000.00"},
+        "materials": [{"name": "Демо лента", "unit": "м", "received": "30"}],
+        "payments": [{"received": "1000"}],
+    }
+    book = load_workbook(BytesIO(export_xlsx(payload)))
+    assert book["Расходники"].cell(1, 3).value == "Приход, в единицах материала"
+    assert book["Платежи"].cell(1, 1).value == "Получено, руб."
+    assert book["Обзор"].cell(2, 1).value == "Факт сезона, руб."
+
+
+def test_pdf_chart_preserves_total_when_period_has_many_points():
+    from backend.app.extensions.exports import chart_points
+
+    points = [{"date": f"2026-06-{i:02d}", "revenue": "10.00"} for i in range(1, 31)]
+    plotted = chart_points(points)
+    assert len(plotted) <= 12
+    assert sum(Decimal(p["revenue"]) for p in plotted) == 300
+    assert plotted[-1]["date"].endswith("2026-06-30")
+
+
+def test_kind_only_report_includes_decoration_snapshot():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.db import Base
+    from backend.app.extensions.reports import build_report
+    from backend.app.models import Customer, Order, OrderFlower, OrderItem, Variety
+
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        customer = Customer(phone="+79990000001", name="Демо")
+        variety = Variety(name="Демо", color="pink", price=100)
+        db.add_all([customer, variety])
+        db.flush()
+        order = Order(
+            customer_id=customer.id,
+            idempotency_key="decor",
+            request_hash="h",
+            status="COMPLETED",
+            resource_status="ALLOCATED",
+            channel="WEB",
+            fulfillment="PICKUP",
+            desired_date=date(2026, 6, 1),
+            flower_total=1500,
+            goods_total=1600,
+            total=1600,
+            discount_amount=0,
+            discount_percent=0,
+            prepayment_required=480,
+            completed_at=datetime(2026, 6, 1, tzinfo=UTC),
+        )
+        db.add(order)
+        db.flush()
+        item = OrderItem(
+            order_id=order.id, kind="CUSTOM", source="CONSTRUCTOR", decoration_total=100
+        )
+        db.add(item)
+        db.flush()
+        db.add(
+            OrderFlower(
+                item_id=item.id,
+                variety_id=variety.id,
+                stage="BUD",
+                quantity=15,
+                unit_price=100,
+            )
+        )
+        db.commit()
+        whole = build_report(db, start=date(2026, 6, 1), end=date(2026, 6, 30))
+        by_kind = build_report(
+            db, start=date(2026, 6, 1), end=date(2026, 6, 30), kind="CUSTOM"
+        )
+        by_variety = build_report(
+            db, start=date(2026, 6, 1), end=date(2026, 6, 30), variety_id=variety.id
+        )
+        assert Decimal(whole["summary"]["revenue"]) == 1600
+        assert Decimal(by_kind["summary"]["revenue"]) == 1600
+        assert Decimal(by_kind["bouquets"][0]["revenue"]) == 1600
+        assert Decimal(by_variety["summary"]["revenue"]) == 1500

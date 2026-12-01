@@ -1,14 +1,16 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from decimal import Decimal
+from zoneinfo import ZoneInfo
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
+
 from backend.app.db import Base
-from backend.app.models import CutBatch, Customer, User, Variety
+from backend.app.models import Customer, CutBatch, User, Variety
 from backend.app.order_service import create_order
 from backend.app.schemas import CheckoutInput
 
@@ -38,7 +40,7 @@ def test_concurrent_last_stock_never_oversells():
             role="BUYER",
             phone_verified=False,
         )
-        flower = Variety(name="test", color="pink", price=Decimal("100"))
+        flower = Variety(name="test", color="pink", price=Decimal(100))
         db.add_all([a, b, flower])
         db.flush()
         db.add(
@@ -62,9 +64,14 @@ def test_concurrent_last_stock_never_oversells():
         }
     )
 
+    from threading import Barrier
+
+    barrier = Barrier(2)
+
     def attempt(uid):
         with Session(engine) as db:
             try:
+                barrier.wait(timeout=10)
                 create_order(db, data, db.get(User, uid), "key")
                 return "ok"
             except HTTPException as e:
@@ -80,7 +87,7 @@ def test_concurrent_last_stock_never_oversells():
 
 
 def test_reserve_assembly_idempotency_and_cancel():
-    from backend.app.models import Order, Payment
+    from backend.app.models import Payment
     from backend.app.order_service import transition
 
     engine = create_engine(URL)
@@ -104,7 +111,7 @@ def test_reserve_assembly_idempotency_and_cancel():
             role="SELLER",
             phone_verified=True,
         )
-        flower = Variety(name="flower", color="pink", price=Decimal("100"))
+        flower = Variety(name="flower", color="pink", price=Decimal(100))
         db.add_all([user, seller, flower])
         db.flush()
         batch = CutBatch(
@@ -146,7 +153,7 @@ def test_reserve_assembly_idempotency_and_cancel():
         db.add(
             Payment(
                 order_id=order.id,
-                amount=Decimal("300"),
+                amount=Decimal(300),
                 method="CASH",
                 kind="PAYMENT",
                 actor_id=seller.id,
@@ -175,6 +182,7 @@ def test_reserve_assembly_idempotency_and_cancel():
 
 def test_private_order_and_photo_reject_other_user():
     from fastapi.testclient import TestClient
+
     from backend.app.auth import current_user
     from backend.app.db import get_db
     from backend.app.main import app
@@ -361,8 +369,9 @@ def test_insufficient_material_rolls_back_flowers_and_order():
 
 def test_forecast_harvest_moves_reserved_quantity_to_batch():
     from datetime import timedelta
+
     from backend.app.admin import add_batch
-    from backend.app.models import FlowerReservation, HarvestForecast, Order
+    from backend.app.models import HarvestForecast
     from backend.app.schemas import BatchInput
 
     engine = create_engine(URL)
@@ -433,6 +442,7 @@ def test_forecast_harvest_moves_reserved_quantity_to_batch():
 
 def test_final_harvest_shortage_is_visible():
     from datetime import timedelta
+
     from backend.app.admin import add_batch, close_forecast
     from backend.app.models import HarvestForecast
     from backend.app.schemas import BatchInput
@@ -504,6 +514,7 @@ def test_final_harvest_shortage_is_visible():
 
 def test_expired_unpaid_reservation_released():
     from datetime import UTC, timedelta
+
     from backend.app.expiry import expire_unpaid
 
     engine = create_engine(URL)
@@ -563,6 +574,7 @@ def test_expired_unpaid_reservation_released():
 
 def test_login_attempts_are_limited():
     from fastapi.testclient import TestClient
+
     from backend.app.db import get_db
     from backend.app.main import app
 
@@ -601,7 +613,7 @@ def test_login_attempts_are_limited():
 
 def test_concurrent_orders_cannot_oversell_last_material(monkeypatch):
     from threading import Barrier
-    from backend.app import order_service
+
     from backend.app.models import Material, MaterialNorm
 
     engine = create_engine(URL)
@@ -668,18 +680,11 @@ def test_concurrent_orders_cannot_oversell_last_material(monkeypatch):
         }
     )
     barrier = Barrier(2)
-    original = order_service.calculate
-
-    def synchronize(*args, **kwargs):
-        quote = original(*args, **kwargs)
-        barrier.wait(timeout=10)
-        return quote
-
-    monkeypatch.setattr(order_service, "calculate", synchronize)
 
     def attempt(uid):
         with Session(engine) as db:
             try:
+                barrier.wait(timeout=10)
                 create_order(db, data, db.get(User, uid), "key")
                 return "ok"
             except HTTPException as e:
@@ -837,6 +842,7 @@ def test_changed_price_rejects_confirmed_quote(monkeypatch):
 
 def test_simultaneous_overlapping_forecasts_are_rejected():
     from threading import Barrier
+
     from backend.app.admin import add_forecast
     from backend.app.schemas import ForecastInput
 
@@ -873,6 +879,7 @@ def test_simultaneous_overlapping_forecasts_are_rejected():
 
 def test_assembly_locks_materials_before_flower_batches():
     from sqlalchemy import event
+
     from backend.app.models import Material, MaterialNorm, Payment
     from backend.app.order_service import transition
 
@@ -971,4 +978,129 @@ def test_assembly_locks_materials_before_flower_batches():
         transition(db, order, "ASSEMBLING", seller)
         event.remove(engine, "before_cursor_execute", capture)
         assert locks.index("materials") < locks.index("cut_batches")
+    engine.dispose()
+
+
+def test_concurrent_create_and_assembly_maintains_stock():
+    from threading import Barrier
+
+    from backend.app.models import Material, MaterialNorm, Payment
+    from backend.app.order_service import transition
+
+    engine = create_engine(URL)
+    if not (engine.url.database or "").endswith("_test"):
+        pytest.fail("Refusing to reset non-test database")
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    with Session(engine, expire_on_commit=False) as db:
+        buyer = User(
+            phone="+79990000131",
+            name="A",
+            password_hash="x",
+            role="BUYER",
+            phone_verified=False,
+        )
+        buyer2 = User(
+            phone="+79990000132",
+            name="B",
+            password_hash="x",
+            role="BUYER",
+            phone_verified=False,
+        )
+        seller = User(
+            phone="+79990000133",
+            name="S",
+            password_hash="x",
+            role="SELLER",
+            phone_verified=True,
+        )
+        flower = Variety(name="P", color="pink", price=100)
+        mat = Material(
+            name="R",
+            kind="RIBBON",
+            unit="m",
+            sale_price=0,
+            unit_cost=0,
+            stock=2,
+            reserved=0,
+        )
+        db.add_all(
+            [
+                buyer,
+                buyer2,
+                seller,
+                flower,
+                mat,
+                MaterialNorm(
+                    kind="RIBBON",
+                    min_stems=1,
+                    max_stems=19,
+                    quantity=1,
+                    increment_per_ten=0,
+                ),
+            ]
+        )
+        db.flush()
+        batch = CutBatch(
+            variety_id=flower.id, stage="BUD", cut_date=today, stock=10, reserved=0
+        )
+        db.add(batch)
+        db.commit()
+        data = CheckoutInput.model_validate(
+            {
+                "items": [
+                    {
+                        "kind": "CUSTOM",
+                        "source": "CONSTRUCTOR",
+                        "flowers": [
+                            {"variety_id": flower.id, "stage": "BUD", "quantity": 1}
+                        ],
+                        "ribbon_id": mat.id,
+                    }
+                ],
+                "fulfillment": "PICKUP",
+                "desired_date": today,
+            }
+        )
+        order = create_order(db, data, buyer, "first")
+        db.add(
+            Payment(
+                order_id=order.id,
+                amount=30,
+                method="CASH",
+                kind="PAYMENT",
+                actor_id=seller.id,
+                idempotency_key="pay",
+            )
+        )
+        db.commit()
+        transition(db, order, "CONFIRMED", seller)
+        ids = (order.id, buyer2.id, seller.id, batch.id, mat.id)
+    barrier = Barrier(2)
+
+    def assemble():
+        with Session(engine) as db:
+            order = db.get(
+                __import__("backend.app.models", fromlist=["Order"]).Order, ids[0]
+            )
+            seller = db.get(User, ids[2])
+            barrier.wait(timeout=10)
+            transition(db, order, "ASSEMBLING", seller)
+
+    def create():
+        with Session(engine) as db:
+            user = db.get(User, ids[1])
+            barrier.wait(timeout=10)
+            create_order(db, data, user, "second")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(assemble), pool.submit(create)]
+        for job in jobs:
+            job.result(timeout=15)
+    with Session(engine) as db:
+        batch = db.get(CutBatch, ids[3])
+        mat = db.get(Material, ids[4])
+        assert (batch.stock, batch.reserved) == (9, 1)
+        assert (mat.stock, mat.reserved) == (1, 1)
     engine.dispose()

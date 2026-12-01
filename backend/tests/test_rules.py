@@ -1,11 +1,12 @@
 from decimal import Decimal
+
 import pytest
 
-from backend.app.rules import material_quantity, next_status, discount_percent
+from backend.app.rules import discount_percent, material_quantity, next_status
 
 
 def test_reservation_material_norms_are_per_bouquet():
-    assert material_quantity("RIBBON", 15) == Decimal("1")
+    assert material_quantity("RIBBON", 15) == Decimal(1)
     assert material_quantity("FILM", 15) == Decimal("0.9")
 
 
@@ -14,36 +15,36 @@ def test_unpaid_order_cannot_enter_assembly():
         next_status(
             "CONFIRMED",
             "ASSEMBLING",
-            paid=Decimal("0"),
-            required=Decimal("100"),
+            paid=Decimal(0),
+            required=Decimal(100),
             allocated=True,
             has_photo=False,
-            total=Decimal("300"),
+            total=Decimal(300),
         )
 
 
 def test_loyalty_requires_verified_phone():
-    assert discount_percent(6, False) == Decimal("0")
-    assert discount_percent(6, True) == Decimal("5")
+    assert discount_percent(6, False) == Decimal(0)
+    assert discount_percent(6, True) == Decimal(5)
 
 
 def test_configurable_loyalty_rules_select_highest_threshold():
     from backend.app.rules import configured_discount
 
     assert configured_discount(
-        6, True, [(0, Decimal("0")), (4, Decimal("4")), (8, Decimal("9"))]
-    ) == Decimal("4")
+        6, True, [(0, Decimal(0)), (4, Decimal(4)), (8, Decimal(9))]
+    ) == Decimal(4)
     assert configured_discount(
-        20, False, [(0, Decimal("0")), (4, Decimal("4"))]
-    ) == Decimal("0")
+        20, False, [(0, Decimal(0)), (4, Decimal(4))]
+    ) == Decimal(0)
 
 
 def test_cumulative_refunds_cannot_exceed_discounted_line_total():
     from backend.app.rules import refund_for_units
 
-    assert refund_for_units(Decimal("0.01"), 3, Decimal("33"), 0, 1) == Decimal("0.01")
-    assert refund_for_units(Decimal("0.01"), 3, Decimal("33"), 1, 1) == Decimal("0.00")
-    assert refund_for_units(Decimal("0.01"), 3, Decimal("33"), 2, 1) == Decimal("0.01")
+    assert refund_for_units(Decimal("0.01"), 3, Decimal(33), 0, 1) == Decimal("0.01")
+    assert refund_for_units(Decimal("0.01"), 3, Decimal(33), 1, 1) == Decimal("0.00")
+    assert refund_for_units(Decimal("0.01"), 3, Decimal(33), 2, 1) == Decimal("0.01")
 
 
 def test_quote_signature_detects_changed_prices(monkeypatch):
@@ -59,13 +60,13 @@ def test_recommendations_filter_budget_and_rank_color():
     from backend.app.recommendations import rank_candidates
 
     rows = [
-        {"id": 1, "color": "white", "price": Decimal("150"), "available": 4},
-        {"id": 2, "color": "pink", "price": Decimal("100"), "available": 4},
-        {"id": 3, "color": "pink", "price": Decimal("500"), "available": 4},
+        {"id": 1, "color": "white", "price": Decimal(150), "available": 4},
+        {"id": 2, "color": "pink", "price": Decimal(100), "available": 4},
+        {"id": 3, "color": "pink", "price": Decimal(500), "available": 4},
     ]
     assert [
         v["id"]
-        for v in rank_candidates(rows, color="pink", quantity=3, budget=Decimal("450"))
+        for v in rank_candidates(rows, color="pink", quantity=3, budget=Decimal(450))
     ] == [2, 1]
 
 

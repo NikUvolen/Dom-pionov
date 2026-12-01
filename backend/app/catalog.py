@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -82,8 +84,12 @@ def bouquets(db: Session = Depends(get_db)):
                     for f in flowers
                 ],
                 "price": sum(
-                    (db.get(Variety, f.variety_id).price * f.quantity for f in flowers),
-                    0,
+                    (
+                        v.price * f.quantity
+                        for f in flowers
+                        if (v := db.get(Variety, f.variety_id)) is not None
+                    ),
+                    Decimal(0),
                 ),
             }
         )
