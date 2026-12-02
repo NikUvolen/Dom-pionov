@@ -1,0 +1,365 @@
+{
+  "source": "Переписка владельца от 01.12: 322 куста, около 35 сортов.",
+  "warning": "Количество кустов каждого сорта и их распределение по участкам условны; цены установлены при первоначальном заполнении.",
+  "plot_codes": [
+    "1",
+    "2"
+  ],
+  "bushes_plot_2_per_variety": 2,
+  "varieties": [
+    {
+      "index": 1,
+      "name": "Bowl of Cream",
+      "color": "Кремово-белый",
+      "price": 350,
+      "description": "Цветовая группа: кремово-белый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11,
+      "source_alias": "Bowl of Gream",
+      "registry_url": "https://americanpeonysociety.org/cultivars/peony-registry/bowl-of-cream/"
+    },
+    {
+      "index": 2,
+      "name": "Class Act",
+      "color": "Белый",
+      "price": 400,
+      "description": "Цветовая группа: белый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 3,
+      "name": "Фестива Максима",
+      "color": "Белый",
+      "price": 300,
+      "description": "Цветовая группа: белый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 4,
+      "name": "White",
+      "color": "Белый",
+      "price": 250,
+      "description": "Цветовая группа: белый. Цена указана за один срезанный стебель. Название сорта уточняется.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 5,
+      "name": "Дюшес де Немур",
+      "color": "Белый",
+      "price": 350,
+      "description": "Цветовая группа: белый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 6,
+      "name": "Ширли Темпл",
+      "color": "Светло-розовый",
+      "price": 350,
+      "description": "Цветовая группа: светло-розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 7,
+      "name": "Аргентина",
+      "color": "Светлый",
+      "price": 300,
+      "description": "Цветовая группа: светлый. Цена указана за один срезанный стебель. Название сорта уточняется.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 8,
+      "name": "Мерилла Бьюти",
+      "color": "Светлый",
+      "price": 350,
+      "description": "Цветовая группа: светлый. Цена указана за один срезанный стебель. Название сорта уточняется.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 9,
+      "name": "Зура Хайрес",
+      "color": "Светлый",
+      "price": 300,
+      "description": "Цветовая группа: светлый. Цена указана за один срезанный стебель. Название сорта уточняется.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 10,
+      "name": "Примавера",
+      "color": "Светлый",
+      "price": 300,
+      "description": "Цветовая группа: светлый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 11,
+      "name": "Bouquet Perfect",
+      "color": "Ярко-розовый",
+      "price": 350,
+      "description": "Цветовая группа: ярко-розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11,
+      "source_alias": "BOUGUET PERFECT",
+      "registry_url": "https://americanpeonysociety.org/cultivars/peony-registry/bouquet-perfect/"
+    },
+    {
+      "index": 12,
+      "name": "Glory Hallelujah",
+      "color": "Насыщенно-розовый",
+      "price": 350,
+      "description": "Цветовая группа: насыщенно-розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 13,
+      "name": "Angel Cheeks",
+      "color": "Розовато-сиреневый",
+      "price": 400,
+      "description": "Цветовая группа: розовато-сиреневый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 14,
+      "name": "Сюзетт",
+      "color": "Розовый",
+      "price": 300,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 15,
+      "name": "Александр Флемминг",
+      "color": "Розовый",
+      "price": 300,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 16,
+      "name": "Дабл Пинк",
+      "color": "Розовый",
+      "price": 250,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 17,
+      "name": "Москвич",
+      "color": "Розовый",
+      "price": 250,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 11
+    },
+    {
+      "index": 18,
+      "name": "Памяти Гагарина",
+      "color": "Розовый",
+      "price": 300,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 19,
+      "name": "Эдулис Суперба",
+      "color": "Розовый",
+      "price": 300,
+      "description": "Цветовая группа: розовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 20,
+      "name": "Канзас",
+      "color": "Красный",
+      "price": 350,
+      "description": "Цветовая группа: красный. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 21,
+      "name": "Комэнд Перфоменс",
+      "color": "Красный",
+      "price": 450,
+      "description": "Цветовая группа: красный. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 22,
+      "name": "Рэд Грейс",
+      "color": "Красный",
+      "price": 450,
+      "description": "Цветовая группа: красный. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 23,
+      "name": "Ред Мэджик",
+      "color": "Красный",
+      "price": 350,
+      "description": "Цветовая группа: красный. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 24,
+      "name": "White Cap",
+      "color": "Другой тон",
+      "price": 400,
+      "description": "Цветовая группа: другой тон. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 25,
+      "name": "Бартзелла",
+      "color": "Жёлтый",
+      "price": 600,
+      "description": "Цветовая группа: жёлтый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 26,
+      "name": "Армани",
+      "color": "Бордовый",
+      "price": 400,
+      "description": "Цветовая группа: бордовый. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": true,
+      "bushes": 10
+    },
+    {
+      "index": 27,
+      "name": "Неизвестный сорт №1",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 28,
+      "name": "Неизвестный сорт №2",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 29,
+      "name": "Неизвестный сорт №3",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 30,
+      "name": "Неизвестный сорт №4",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 31,
+      "name": "Неизвестный сорт №5",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 32,
+      "name": "Неизвестный сорт №6",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 33,
+      "name": "Неизвестный сорт №7",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 34,
+      "name": "Неизвестный сорт №8",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    },
+    {
+      "index": 35,
+      "name": "Неизвестный сорт №9",
+      "color": "Неизвестный",
+      "price": 250,
+      "description": "Неизвестный сорт. Цена указана за один срезанный стебель.",
+      "photo_url": null,
+      "active": false,
+      "bushes": 5
+    }
+  ]
+}
