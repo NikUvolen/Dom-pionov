@@ -1,0 +1,717 @@
+{
+  "source_catalog_sha256": "e90852e907fed624e37c2c4b608b6e1a61d71d1560e0bbf80849d77198c7b64b",
+  "purpose": "Ссылки на внешние фотографии с открытыми лицензиями. Справочные фото сортов и явно подписанные иллюстрации; не фотографии хозяйства. Файлы не копируются и не размещаются приложением.",
+  "photos": [
+    {
+      "index": 1,
+      "name": "Bowl of Cream",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Paeonia_lactiflora_%27Bowl_of_Cream%27.jpg/500px-Paeonia_lactiflora_%27Bowl_of_Cream%27.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_%27Bowl_of_Cream%27.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Captain-tucker",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "commons_title": "File:Paeonia lactiflora 'Bowl of Cream'.jpg",
+      "page_id": 10058164,
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Captain-tucker; CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0); источник: https://commons.wikimedia.org/?curid=10058164",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Paeonia_lactiflora_%27Bowl_of_Cream%27.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Class Act",
+      "index": 2,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 3,
+      "name": "Фестива Максима",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Paeonia_Festiva_Maxima_French_heirloom_peony_Copped_Hall%2C_Epping%2C_Essex%2C_England.jpg/500px-Paeonia_Festiva_Maxima_French_heirloom_peony_Copped_Hall%2C_Epping%2C_Essex%2C_England.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_Festiva_Maxima_French_heirloom_peony_Copped_Hall,_Epping,_Essex,_England.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 4.0",
+      "author": "Acabashi",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "commons_title": "File:Paeonia Festiva Maxima French heirloom peony Copped Hall, Epping, Essex, England.jpg",
+      "page_id": 193602483,
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Acabashi; CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0); источник: https://commons.wikimedia.org/?curid=193602483",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/9/96/Paeonia_Festiva_Maxima_French_heirloom_peony_Copped_Hall%2C_Epping%2C_Essex%2C_England.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "White",
+      "index": 4,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 5,
+      "name": "Дюшес де Немур",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Paeonia_%27Duchesse_de_Nemours%27._Locatie%2C_De_Kruidhof_01.jpg/500px-Paeonia_%27Duchesse_de_Nemours%27._Locatie%2C_De_Kruidhof_01.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Duchesse_de_Nemours%27._Locatie,_De_Kruidhof_01.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 4.0",
+      "author": "Dominicus Johannes Bergsma",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "commons_title": "File:Paeonia 'Duchesse de Nemours'. Locatie, De Kruidhof 01.jpg",
+      "page_id": 41250867,
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Dominicus Johannes Bergsma; CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0); источник: https://commons.wikimedia.org/?curid=41250867",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/7/73/Paeonia_%27Duchesse_de_Nemours%27._Locatie%2C_De_Kruidhof_01.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 6,
+      "name": "Ширли Темпл",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_%27Shirley_Temple%27_12.jpg/500px-Paeonia_%27Shirley_Temple%27_12.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Shirley_Temple%27_12.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "commons_title": "File:Paeonia 'Shirley Temple' 12.jpg",
+      "page_id": 19031361,
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0); источник: https://commons.wikimedia.org/?curid=19031361",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_%27Shirley_Temple%27_12.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Аргентина",
+      "index": 7,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Мерилла Бьюти",
+      "index": 8,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Зура Хайрес",
+      "index": 9,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Peony_1.jpg/500px-Peony_1.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "author": "Shed",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Примавера",
+      "index": 10,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Shed; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_1.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Peony_1.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Bouquet Perfect",
+      "index": 11,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Glory Hallelujah",
+      "index": 12,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 13,
+      "name": "Angel Cheeks",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/0718Fc._Angel_Cheeks_Paeonia.jpg/500px-0718Fc._Angel_Cheeks_Paeonia.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:0718Fc._Angel_Cheeks_Paeonia.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 4.0",
+      "author": "Александровы АГ",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "commons_title": "File:0718Fc. Angel Cheeks Paeonia.jpg",
+      "page_id": 198487780,
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Александровы АГ; CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0); источник: https://commons.wikimedia.org/?curid=198487780",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/9/9c/0718Fc._Angel_Cheeks_Paeonia.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Сюзетт",
+      "index": 14,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 15,
+      "name": "Александр Флемминг",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Paeonia_l._%27Dr._Alexander_Fleming%27_2014_%28Jung%29.jpg/500px-Paeonia_l._%27Dr._Alexander_Fleming%27_2014_%28Jung%29.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_l._%27Dr._Alexander_Fleming%27_2014_%28Jung%29.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 2.0",
+      "author": "F. D. Richards",
+      "license": "CC BY-SA 2.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: F. D. Richards; CC BY-SA 2.0 (https://creativecommons.org/licenses/by-sa/2.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_l._%27Dr._Alexander_Fleming%27_2014_%28Jung%29.jpg",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/d/de/Paeonia_l._%27Dr._Alexander_Fleming%27_2014_%28Jung%29.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Дабл Пинк",
+      "index": 16,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Москвич",
+      "index": 17,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 18,
+      "name": "Памяти Гагарина",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Paeonia_%27Pamyaty_Gagarina%27_02.jpg/500px-Paeonia_%27Pamyaty_Gagarina%27_02.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Pamyaty_Gagarina%27_02.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "page_id": 19042040,
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "author": "Kor!An (Андрей Корзун)",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/?curid=19042040",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/6/66/Paeonia_%27Pamyaty_Gagarina%27_02.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 19,
+      "name": "Эдулис Суперба",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Flower%2C_Herbaceous_peony_%22Edulis_Superba%22_-_Flickr_-_nekonomania.jpg/500px-Flower%2C_Herbaceous_peony_%22Edulis_Superba%22_-_Flickr_-_nekonomania.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Flower%2C_Herbaceous_peony_%22Edulis_Superba%22_-_Flickr_-_nekonomania.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY 2.0",
+      "author": "Yoko Nekonomania",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Yoko Nekonomania; CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/); источник: https://commons.wikimedia.org/wiki/File:Flower%2C_Herbaceous_peony_%22Edulis_Superba%22_-_Flickr_-_nekonomania.jpg",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Flower%2C_Herbaceous_peony_%22Edulis_Superba%22_-_Flickr_-_nekonomania.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 20,
+      "name": "Канзас",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Paeonia_%27Kansas%27_12.JPG/500px-Paeonia_%27Kansas%27_12.JPG",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Paeonia_%27Kansas%27_12.JPG",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 21,
+      "name": "Комэнд Перфоменс",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Paeonia_%27Kansas%27_12.JPG/500px-Paeonia_%27Kansas%27_12.JPG",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "match": "illustrative",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Paeonia_%27Kansas%27_12.JPG",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 22,
+      "name": "Рэд Грейс",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Paeonia_%27Kansas%27_12.JPG/500px-Paeonia_%27Kansas%27_12.JPG",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "match": "illustrative",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Paeonia_%27Kansas%27_12.JPG",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 23,
+      "name": "Ред Мэджик",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Paeonia_%27Kansas%27_12.JPG/500px-Paeonia_%27Kansas%27_12.JPG",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "match": "illustrative",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Paeonia_%27Kansas%27_12.JPG",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 24,
+      "name": "White Cap",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Peony_%27White_Cap%27_at_Boerner_Botanical_Gardens.jpg/500px-Peony_%27White_Cap%27_at_Boerner_Botanical_Gardens.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Peony_%27White_Cap%27_at_Boerner_Botanical_Gardens.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 4.0",
+      "author": "James Steakley",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: James Steakley; CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); источник: https://commons.wikimedia.org/wiki/File:Peony_%27White_Cap%27_at_Boerner_Botanical_Gardens.jpg",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Peony_%27White_Cap%27_at_Boerner_Botanical_Gardens.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 25,
+      "name": "Бартзелла",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Paeonia_%27Bartzella%27_Piwonia_2023-06-09_03.jpg/500px-Paeonia_%27Bartzella%27_Piwonia_2023-06-09_03.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Bartzella%27_Piwonia_2023-06-09_03.jpg",
+      "match": "exact",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 4.0",
+      "author": "Agnieszka Kwiecień, Nova",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "caption": "Справочное фото сорта, не фото хозяйства. Фото: Agnieszka Kwiecień, Nova; CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Bartzella%27_Piwonia_2023-06-09_03.jpg",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Paeonia_%27Bartzella%27_Piwonia_2023-06-09_03.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "index": 26,
+      "name": "Армани",
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Paeonia_%27Kansas%27_12.JPG/500px-Paeonia_%27Kansas%27_12.JPG",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "match": "illustrative",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "rights_if_stated": "CC BY-SA 3.0",
+      "author": "Kor!An (Андрей Корзун)",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Kor!An (Андрей Корзун); CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_%27Kansas%27_12.JPG",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Paeonia_%27Kansas%27_12.JPG",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №1",
+      "index": 27,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №2",
+      "index": 28,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №3",
+      "index": 29,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №4",
+      "index": 30,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №5",
+      "index": 31,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №6",
+      "index": 32,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №7",
+      "index": 33,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №8",
+      "index": 34,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    },
+    {
+      "photo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Paeonia_lactiflora_2025.jpg/500px-Paeonia_lactiflora_2025.jpg",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "author": "Refriedbeans52",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "name": "Неизвестный сорт №9",
+      "index": 35,
+      "match": "illustrative",
+      "rights_if_stated": "CC0 1.0",
+      "caption": "Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться. Фото: Refriedbeans52; CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/); источник: https://commons.wikimedia.org/wiki/File:Paeonia_lactiflora_2025.jpg",
+      "note": "Внешняя справочная фотография с открытой лицензией; не фотография посадок или срезки хозяйства.",
+      "original_photo_url": "https://upload.wikimedia.org/wikipedia/commons/a/ae/Paeonia_lactiflora_2025.jpg",
+      "image_transform": "Стандартная уменьшенная версия Wikimedia 500px; иных изменений нет.",
+      "http_verification": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "checked_from": "local HTTP client, 2026-12-02"
+      }
+    }
+  ]
+}
