@@ -11,14 +11,26 @@ router = APIRouter(prefix="/catalog", tags=["catalog"])
 
 
 @router.get("/varieties")
-def varieties(db: Session = Depends(get_db)):
+def varieties(db: Session = Depends(get_db), q: str | None = None):
     values = db.scalars(
         select(Variety).where(Variety.active.is_(True)).order_by(Variety.name)
     ).all()
+    query = q.strip().casefold() if isinstance(q, str) else ""
+    if query:
+        values = [
+            v
+            for v in values
+            if query in (v.name_ru or v.name).casefold()
+            or query in (v.original_name or "").casefold()
+        ]
     return [
         {
             "id": v.id,
             "name": v.name,
+            "nameRu": v.name_ru or v.name,
+            "originalName": v.original_name,
+            "visualProfileId": v.visual_profile_id,
+            "visualProfile": v.visual_profile,
             "color": v.color,
             "price": v.price,
             "description": v.description,

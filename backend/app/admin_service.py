@@ -27,9 +27,17 @@ from .schemas import (
 
 
 def obj(value):
-    return {
+    result = {
         column.key: getattr(value, column.key) for column in value.__table__.columns
     }
+    if isinstance(value, Variety):
+        result.update(
+            nameRu=value.name_ru or value.name,
+            originalName=value.original_name,
+            visualProfileId=value.visual_profile_id,
+            visualProfile=value.visual_profile,
+        )
+    return result
 
 
 def get_or_404(db, model, id):
@@ -43,8 +51,19 @@ def varieties(db: Session):
     return [obj(v) for v in db.scalars(select(Variety).order_by(Variety.id)).all()]
 
 
+def validate_visual_pair(profile_id, profile):
+    if (profile_id is None) != (profile is None) or (
+        profile is not None and profile_id != profile.get("id")
+    ):
+        raise HTTPException(422, "Идентификатор профиля и профиль должны совпадать")
+
+
 def add_variety(data: VarietyInput, db: Session):
-    value = Variety(**data.model_dump())
+    values = data.model_dump()
+    validate_visual_pair(values["visual_profile_id"], values["visual_profile"])
+    values["name_ru"] = values["name_ru"] or values["name"]
+    values["name"] = values["name_ru"]
+    value = Variety(**values)
     db.add(value)
     db.commit()
     db.refresh(value)
@@ -53,7 +72,17 @@ def add_variety(data: VarietyInput, db: Session):
 
 def change_variety(id: int, data: VarietyInput, db: Session):
     value = get_or_404(db, Variety, id)
-    for key, val in data.model_dump().items():
+    values = data.model_dump()
+    for key in ("name_ru", "original_name", "visual_profile_id", "visual_profile"):
+        if key not in data.model_fields_set:
+            values.pop(key)
+    validate_visual_pair(
+        values.get("visual_profile_id", value.visual_profile_id),
+        values.get("visual_profile", value.visual_profile),
+    )
+    values["name_ru"] = values.get("name_ru") or values["name"]
+    values["name"] = values["name_ru"]
+    for key, val in values.items():
         setattr(value, key, val)
     db.commit()
     return obj(value)

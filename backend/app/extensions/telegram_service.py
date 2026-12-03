@@ -35,7 +35,7 @@ def parse_order(text: str):
     parts = text.split()
     if len(parts) not in (5, 7) or parts[0] != "/buy":
         raise ValueError(
-            "Формат: /buy ID количество BUD или OPEN ГГГГ-ММ-ДД [упаковка-ID лента-ID]"
+            "Формат: /buy ID количество БУТОН или РАСКРЫТЫЙ ГГГГ-ММ-ДД [упаковка-ID лента-ID]"
         )
     try:
         variety, quantity, stage, desired_date = (
@@ -44,6 +44,7 @@ def parse_order(text: str):
             parts[3].upper(),
             parts[4],
         )
+        stage = {"БУТОН": "BUD", "РАСКРЫТЫЙ": "OPEN"}.get(stage, stage)
         packaging_id, ribbon_id = (
             (int(parts[5]), int(parts[6])) if len(parts) == 7 else (None, None)
         )
@@ -395,7 +396,7 @@ def webhook(
                 else "У вас пока нет заказов."
             )
     elif text == "/start":
-        answer = "Дом пионов. Каталог: /catalog. Заказы: /orders. Заказ: /buy ID количество BUD или OPEN дата. Привязать аккаунт можно через сайт."
+        answer = "Дом пионов. Каталог: /catalog. Заказы: /orders. Заказ: /buy ID количество БУТОН или РАСКРЫТЫЙ дата. Привязать аккаунт можно через сайт."
     event_id: int | None = None
     if answer:
         event = enqueue(

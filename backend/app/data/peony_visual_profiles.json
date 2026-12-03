@@ -1,0 +1,1102 @@
+[
+  {
+    "id": "pv-001",
+    "nameRu": "Боул оф Крим",
+    "originalName": "Bowl of Cream",
+    "latinName": "Paeonia 'Bowl of Cream'",
+    "primaryColor": "#F4E8CF",
+    "secondaryColors": [
+      "#FFF9ED"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "BROAD",
+    "petalDensity": 150,
+    "centerType": "CLOSED",
+    "centerColor": "#F4E8CF",
+    "diameterCm": 20,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-001-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 101
+      },
+      {
+        "id": "v1",
+        "seed": 102
+      },
+      {
+        "id": "v2",
+        "seed": 103
+      }
+    ],
+    "shape": {
+      "outerPetals": 11,
+      "layers": 11,
+      "ruffle": 0.4,
+      "cup": 0.68,
+      "petalWidth": 1.12,
+      "centerRadius": 0.32
+    },
+    "visualAssetBud": "/assets/peonies/pv-001-bud.webp"
+  },
+  {
+    "id": "pv-002",
+    "nameRu": "Класс Акт",
+    "originalName": "Class Act",
+    "latinName": "Paeonia 'Class Act'",
+    "primaryColor": "#FFFAF0",
+    "secondaryColors": [
+      "#F0E6D5"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 125,
+    "centerType": "LAYERED",
+    "centerColor": "#FFFAF0",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-002-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 201
+      },
+      {
+        "id": "v1",
+        "seed": 202
+      },
+      {
+        "id": "v2",
+        "seed": 203
+      }
+    ],
+    "shape": {
+      "outerPetals": 12,
+      "layers": 9,
+      "ruffle": 0.36,
+      "cup": 0.64,
+      "petalWidth": 1.04,
+      "centerRadius": 0.31
+    },
+    "visualAssetBud": "/assets/peonies/pv-002-bud.webp"
+  },
+  {
+    "id": "pv-003",
+    "nameRu": "Фестива Максима",
+    "originalName": "Festiva Maxima",
+    "latinName": "Paeonia 'Festiva Maxima'",
+    "primaryColor": "#FFFCF5",
+    "secondaryColors": [
+      "#B92B4B"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "BROAD",
+    "petalDensity": 140,
+    "centerType": "CLOSED",
+    "centerColor": "#FFFCF5",
+    "diameterCm": 20,
+    "bloomStage": "OPEN",
+    "colorPattern": "FLECKS",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-003-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 301
+      },
+      {
+        "id": "v1",
+        "seed": 302
+      },
+      {
+        "id": "v2",
+        "seed": 303
+      }
+    ],
+    "shape": {
+      "outerPetals": 13,
+      "layers": 10,
+      "ruffle": 0.46,
+      "cup": 0.67,
+      "petalWidth": 1.08,
+      "centerRadius": 0.3
+    },
+    "visualAssetBud": "/assets/peonies/pv-003-bud.webp"
+  },
+  {
+    "id": "pv-004",
+    "nameRu": "Уайт",
+    "originalName": "White",
+    "latinName": "Paeonia 'White'",
+    "primaryColor": "#FFFFFF",
+    "secondaryColors": [
+      "#F0EEE6"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 98,
+    "centerType": "CLOSED",
+    "centerColor": "#FFFFFF",
+    "diameterCm": 16,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "LIGHT",
+    "preliminary": true,
+    "visualAsset": "/assets/peonies/pv-004-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 401
+      },
+      {
+        "id": "v1",
+        "seed": 402
+      },
+      {
+        "id": "v2",
+        "seed": 403
+      }
+    ],
+    "shape": {
+      "outerPetals": 14,
+      "layers": 7,
+      "ruffle": 0.54,
+      "cup": 0.71,
+      "petalWidth": 0.94,
+      "centerRadius": 0.2
+    },
+    "visualAssetBud": "/assets/peonies/pv-004-bud.webp"
+  },
+  {
+    "id": "pv-005",
+    "nameRu": "Дюшес де Немур",
+    "originalName": "Duchesse de Nemours",
+    "latinName": "Paeonia 'Duchesse de Nemours'",
+    "primaryColor": "#FFFDF3",
+    "secondaryColors": [
+      "#F1E6A6"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "BROAD",
+    "petalDensity": 80,
+    "centerType": "LEMON",
+    "centerColor": "#F1E6A6",
+    "diameterCm": 18,
+    "bloomStage": "OPEN",
+    "colorPattern": "BANDED",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-005-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 501
+      },
+      {
+        "id": "v1",
+        "seed": 502
+      },
+      {
+        "id": "v2",
+        "seed": 503
+      }
+    ],
+    "shape": {
+      "outerPetals": 10,
+      "layers": 8,
+      "ruffle": 0.62,
+      "cup": 0.35,
+      "petalWidth": 0.995,
+      "centerRadius": 0.23
+    },
+    "visualAssetBud": "/assets/peonies/pv-005-bud.webp"
+  },
+  {
+    "id": "pv-006",
+    "nameRu": "Ширли Темпл",
+    "originalName": "Shirley Temple",
+    "latinName": "Paeonia 'Shirley Temple'",
+    "primaryColor": "#FFF9F2",
+    "secondaryColors": [
+      "#F3D5DB"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 135,
+    "centerType": "LAYERED",
+    "centerColor": "#FFF9F2",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "BLUSH",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-006-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 601
+      },
+      {
+        "id": "v1",
+        "seed": 602
+      },
+      {
+        "id": "v2",
+        "seed": 603
+      }
+    ],
+    "shape": {
+      "outerPetals": 11,
+      "layers": 10,
+      "ruffle": 0.49,
+      "cup": 0.61,
+      "petalWidth": 1.05,
+      "centerRadius": 0.32
+    },
+    "visualAssetBud": "/assets/peonies/pv-006-bud.webp"
+  },
+  {
+    "id": "pv-007",
+    "nameRu": "Аргентина",
+    "originalName": "Argentina",
+    "latinName": "Paeonia 'Argentina'",
+    "primaryColor": "#FFF8E9",
+    "secondaryColors": [
+      "#F0E6D5"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 84,
+    "centerType": "CLOSED",
+    "centerColor": "#FFF8E9",
+    "diameterCm": 16,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "LIGHT",
+    "preliminary": true,
+    "visualAsset": "/assets/peonies/pv-007-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 701
+      },
+      {
+        "id": "v1",
+        "seed": 702
+      },
+      {
+        "id": "v2",
+        "seed": 703
+      }
+    ],
+    "shape": {
+      "outerPetals": 12,
+      "layers": 7,
+      "ruffle": 0.3,
+      "cup": 0.53,
+      "petalWidth": 0.72,
+      "centerRadius": 0.29
+    },
+    "visualAssetBud": "/assets/peonies/pv-007-bud.webp"
+  },
+  {
+    "id": "pv-008",
+    "nameRu": "Марилла Бьюти",
+    "originalName": "Marilla Beauty",
+    "latinName": "Paeonia 'Marilla Beauty'",
+    "primaryColor": "#F7E5E3",
+    "secondaryColors": [
+      "#FFF7F0"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 145,
+    "centerType": "LAYERED",
+    "centerColor": "#F7E5E3",
+    "diameterCm": 19,
+    "bloomStage": "OPEN",
+    "colorPattern": "BLUSH",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-008-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 801
+      },
+      {
+        "id": "v1",
+        "seed": 802
+      },
+      {
+        "id": "v2",
+        "seed": 803
+      }
+    ],
+    "shape": {
+      "outerPetals": 13,
+      "layers": 10,
+      "ruffle": 0.48,
+      "cup": 0.66,
+      "petalWidth": 1.1,
+      "centerRadius": 0.31
+    },
+    "visualAssetBud": "/assets/peonies/pv-008-bud.webp"
+  },
+  {
+    "id": "pv-009",
+    "nameRu": "Зура Хайес",
+    "originalName": "Zura Hayes",
+    "latinName": "Paeonia 'Zura Hayes'",
+    "primaryColor": "#FFFEF3",
+    "secondaryColors": [
+      "#F1E6A1"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 84,
+    "centerType": "LEMON",
+    "centerColor": "#F1E6A1",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "BANDED",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-009-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 901
+      },
+      {
+        "id": "v1",
+        "seed": 902
+      },
+      {
+        "id": "v2",
+        "seed": 903
+      }
+    ],
+    "shape": {
+      "outerPetals": 14,
+      "layers": 6,
+      "ruffle": 0.46,
+      "cup": 0.71,
+      "petalWidth": 0.83,
+      "centerRadius": 0.23
+    },
+    "visualAssetBud": "/assets/peonies/pv-009-bud.webp"
+  },
+  {
+    "id": "pv-010",
+    "nameRu": "Примавера",
+    "originalName": "Primevère",
+    "latinName": "Paeonia 'Primevère'",
+    "primaryColor": "#FFF7ED",
+    "secondaryColors": [
+      "#EED675"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "BROAD",
+    "petalDensity": 100,
+    "centerType": "LEMON",
+    "centerColor": "#EED675",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "BANDED",
+    "category": "LIGHT",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-010-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1001
+      },
+      {
+        "id": "v1",
+        "seed": 1002
+      },
+      {
+        "id": "v2",
+        "seed": 1003
+      }
+    ],
+    "shape": {
+      "outerPetals": 10,
+      "layers": 4,
+      "ruffle": 0.4,
+      "cup": 0.4,
+      "petalWidth": 1.29,
+      "centerRadius": 0.5
+    },
+    "visualAssetBud": "/assets/peonies/pv-010-bud.webp"
+  },
+  {
+    "id": "pv-011",
+    "nameRu": "Букет Перфект",
+    "originalName": "Bouquet Perfect",
+    "latinName": "Paeonia 'Bouquet Perfect'",
+    "primaryColor": "#E64C91",
+    "secondaryColors": [
+      "#F27EB0"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 88,
+    "centerType": "DOMED",
+    "centerColor": "#E64C91",
+    "diameterCm": 15,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-011-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1101
+      },
+      {
+        "id": "v1",
+        "seed": 1102
+      },
+      {
+        "id": "v2",
+        "seed": 1103
+      }
+    ],
+    "shape": {
+      "outerPetals": 11,
+      "layers": 8,
+      "ruffle": 0.62,
+      "cup": 0.44,
+      "petalWidth": 0.94,
+      "centerRadius": 0.29
+    },
+    "visualAssetBud": "/assets/peonies/pv-011-bud.webp"
+  },
+  {
+    "id": "pv-012",
+    "nameRu": "Глори Аллилуйя",
+    "originalName": "Glory Hallelujah",
+    "latinName": "Paeonia 'Glory Hallelujah'",
+    "primaryColor": "#CE4486",
+    "secondaryColors": [
+      "#E477A6"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 160,
+    "centerType": "DOMED",
+    "centerColor": "#CE4486",
+    "diameterCm": 19,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-012-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1201
+      },
+      {
+        "id": "v1",
+        "seed": 1202
+      },
+      {
+        "id": "v2",
+        "seed": 1203
+      }
+    ],
+    "shape": {
+      "outerPetals": 12,
+      "layers": 11,
+      "ruffle": 0.55,
+      "cup": 0.75,
+      "petalWidth": 1.04,
+      "centerRadius": 0.35
+    },
+    "visualAssetBud": "/assets/peonies/pv-012-bud.webp"
+  },
+  {
+    "id": "pv-013",
+    "nameRu": "Энджел Чикс",
+    "originalName": "Angel Cheeks",
+    "latinName": "Paeonia 'Angel Cheeks'",
+    "primaryColor": "#EAC1D1",
+    "secondaryColors": [
+      "#FFF1D9"
+    ],
+    "flowerForm": "BOMB",
+    "petalShape": "BROAD",
+    "petalDensity": 140,
+    "centerType": "LAYERED",
+    "centerColor": "#EAC1D1",
+    "diameterCm": 18,
+    "bloomStage": "OPEN",
+    "colorPattern": "BANDED",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-013-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1301
+      },
+      {
+        "id": "v1",
+        "seed": 1302
+      },
+      {
+        "id": "v2",
+        "seed": 1303
+      }
+    ],
+    "shape": {
+      "outerPetals": 13,
+      "layers": 8,
+      "ruffle": 0.5,
+      "cup": 0.7,
+      "petalWidth": 1.08,
+      "centerRadius": 0.45
+    },
+    "visualAssetBud": "/assets/peonies/pv-013-bud.webp"
+  },
+  {
+    "id": "pv-014",
+    "nameRu": "Сюзетт",
+    "originalName": "Suzette",
+    "latinName": "Paeonia 'Suzette'",
+    "primaryColor": "#D991B5",
+    "secondaryColors": [
+      "#B96A9A"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 112,
+    "centerType": "DOMED",
+    "centerColor": "#D991B5",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "BLUSH",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-014-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1401
+      },
+      {
+        "id": "v1",
+        "seed": 1402
+      },
+      {
+        "id": "v2",
+        "seed": 1403
+      }
+    ],
+    "shape": {
+      "outerPetals": 14,
+      "layers": 8,
+      "ruffle": 0.38,
+      "cup": 0.71,
+      "petalWidth": 0.72,
+      "centerRadius": 0.26
+    },
+    "visualAssetBud": "/assets/peonies/pv-014-bud.webp"
+  },
+  {
+    "id": "pv-015",
+    "nameRu": "Александр Флеминг",
+    "originalName": "Alexander Fleming",
+    "latinName": "Paeonia 'Alexander Fleming'",
+    "primaryColor": "#D85B94",
+    "secondaryColors": [
+      "#EE91B9"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 150,
+    "centerType": "CLOSED",
+    "centerColor": "#D85B94",
+    "diameterCm": 18,
+    "bloomStage": "OPEN",
+    "colorPattern": "PALE_EDGE",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-015-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1501
+      },
+      {
+        "id": "v1",
+        "seed": 1502
+      },
+      {
+        "id": "v2",
+        "seed": 1503
+      }
+    ],
+    "shape": {
+      "outerPetals": 10,
+      "layers": 11,
+      "ruffle": 0.48,
+      "cup": 0.72,
+      "petalWidth": 0.96,
+      "centerRadius": 0.3
+    },
+    "visualAssetBud": "/assets/peonies/pv-015-bud.webp"
+  },
+  {
+    "id": "pv-016",
+    "nameRu": "Дабл Пинк",
+    "originalName": "Double Pink",
+    "latinName": "Paeonia 'Double Pink'",
+    "primaryColor": "#EBA3BE",
+    "secondaryColors": [
+      "#F5CBDB"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 77,
+    "centerType": "LAYERED",
+    "centerColor": "#EBA3BE",
+    "diameterCm": 16,
+    "bloomStage": "OPEN",
+    "colorPattern": "BLUSH",
+    "category": "PINK",
+    "preliminary": true,
+    "visualAsset": "/assets/peonies/pv-016-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1601
+      },
+      {
+        "id": "v1",
+        "seed": 1602
+      },
+      {
+        "id": "v2",
+        "seed": 1603
+      }
+    ],
+    "shape": {
+      "outerPetals": 11,
+      "layers": 7,
+      "ruffle": 0.54,
+      "cup": 0.44,
+      "petalWidth": 0.83,
+      "centerRadius": 0.2
+    },
+    "visualAssetBud": "/assets/peonies/pv-016-bud.webp"
+  },
+  {
+    "id": "pv-017",
+    "nameRu": "Москвич",
+    "originalName": "Москвич",
+    "latinName": "Paeonia 'Москвич'",
+    "primaryColor": "#F2DAD5",
+    "secondaryColors": [
+      "#FFFDF3"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "BROAD",
+    "petalDensity": 96,
+    "centerType": "LAYERED",
+    "centerColor": "#F2DAD5",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "BLUSH",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-017-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1701
+      },
+      {
+        "id": "v1",
+        "seed": 1702
+      },
+      {
+        "id": "v2",
+        "seed": 1703
+      }
+    ],
+    "shape": {
+      "outerPetals": 12,
+      "layers": 8,
+      "ruffle": 0.62,
+      "cup": 0.53,
+      "petalWidth": 0.885,
+      "centerRadius": 0.23
+    },
+    "visualAssetBud": "/assets/peonies/pv-017-bud.webp"
+  },
+  {
+    "id": "pv-018",
+    "nameRu": "Памяти Гагарина",
+    "originalName": "Памяти Гагарина",
+    "latinName": "Paeonia 'Памяти Гагарина'",
+    "primaryColor": "#F2CFD6",
+    "secondaryColors": [
+      "#BC3665"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 78,
+    "centerType": "CLOSED",
+    "centerColor": "#F2CFD6",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "FLECKS",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-018-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1801
+      },
+      {
+        "id": "v1",
+        "seed": 1802
+      },
+      {
+        "id": "v2",
+        "seed": 1803
+      }
+    ],
+    "shape": {
+      "outerPetals": 13,
+      "layers": 6,
+      "ruffle": 0.22,
+      "cup": 0.62,
+      "petalWidth": 0.94,
+      "centerRadius": 0.26
+    },
+    "visualAssetBud": "/assets/peonies/pv-018-bud.webp"
+  },
+  {
+    "id": "pv-019",
+    "nameRu": "Эдулис Суперба",
+    "originalName": "Edulis Superba",
+    "latinName": "Paeonia 'Edulis Superba'",
+    "primaryColor": "#CE649D",
+    "secondaryColors": [
+      "#E394BC"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 145,
+    "centerType": "DOMED",
+    "centerColor": "#CE649D",
+    "diameterCm": 16,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "PINK",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-019-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 1901
+      },
+      {
+        "id": "v1",
+        "seed": 1902
+      },
+      {
+        "id": "v2",
+        "seed": 1903
+      }
+    ],
+    "shape": {
+      "outerPetals": 14,
+      "layers": 10,
+      "ruffle": 0.51,
+      "cup": 0.69,
+      "petalWidth": 0.98,
+      "centerRadius": 0.32
+    },
+    "visualAssetBud": "/assets/peonies/pv-019-bud.webp"
+  },
+  {
+    "id": "pv-020",
+    "nameRu": "Канзас",
+    "originalName": "Kansas",
+    "latinName": "Paeonia 'Kansas'",
+    "primaryColor": "#BD174D",
+    "secondaryColors": [
+      "#D83D68"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "ROUNDED",
+    "petalDensity": 145,
+    "centerType": "CLOSED",
+    "centerColor": "#BD174D",
+    "diameterCm": 19,
+    "bloomStage": "OPEN",
+    "colorPattern": "PALE_EDGE",
+    "category": "RED",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-020-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2001
+      },
+      {
+        "id": "v1",
+        "seed": 2002
+      },
+      {
+        "id": "v2",
+        "seed": 2003
+      }
+    ],
+    "shape": {
+      "outerPetals": 10,
+      "layers": 10,
+      "ruffle": 0.44,
+      "cup": 0.71,
+      "petalWidth": 1.02,
+      "centerRadius": 0.32
+    },
+    "visualAssetBud": "/assets/peonies/pv-020-bud.webp"
+  },
+  {
+    "id": "pv-021",
+    "nameRu": "Команд Перформанс",
+    "originalName": "Command Performance",
+    "latinName": "Paeonia 'Command Performance'",
+    "primaryColor": "#C41E3A",
+    "secondaryColors": [
+      "#E34D59"
+    ],
+    "flowerForm": "BOMB",
+    "petalShape": "BROAD",
+    "petalDensity": 180,
+    "centerType": "DOMED",
+    "centerColor": "#C41E3A",
+    "diameterCm": 23,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "RED",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-021-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2101
+      },
+      {
+        "id": "v1",
+        "seed": 2102
+      },
+      {
+        "id": "v2",
+        "seed": 2103
+      }
+    ],
+    "shape": {
+      "outerPetals": 11,
+      "layers": 12,
+      "ruffle": 0.56,
+      "cup": 0.83,
+      "petalWidth": 1.24,
+      "centerRadius": 0.48
+    },
+    "visualAssetBud": "/assets/peonies/pv-021-bud.webp"
+  },
+  {
+    "id": "pv-022",
+    "nameRu": "Ред Грейс",
+    "originalName": "Red Grace",
+    "latinName": "Paeonia 'Red Grace'",
+    "primaryColor": "#A30E2D",
+    "secondaryColors": [
+      "#C62A45"
+    ],
+    "flowerForm": "BOMB",
+    "petalShape": "ROUNDED",
+    "petalDensity": 200,
+    "centerType": "DOMED",
+    "centerColor": "#A30E2D",
+    "diameterCm": 19,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "RED",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-022-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2201
+      },
+      {
+        "id": "v1",
+        "seed": 2202
+      },
+      {
+        "id": "v2",
+        "seed": 2203
+      }
+    ],
+    "shape": {
+      "outerPetals": 12,
+      "layers": 13,
+      "ruffle": 0.65,
+      "cup": 0.92,
+      "petalWidth": 1.03,
+      "centerRadius": 0.54
+    },
+    "visualAssetBud": "/assets/peonies/pv-022-bud.webp"
+  },
+  {
+    "id": "pv-023",
+    "nameRu": "Ред Мэджик",
+    "originalName": "Red Magic",
+    "latinName": "Paeonia 'Red Magic'",
+    "primaryColor": "#97143E",
+    "secondaryColors": [
+      "#BA305B"
+    ],
+    "flowerForm": "DOUBLE",
+    "petalShape": "RUFFLED",
+    "petalDensity": 104,
+    "centerType": "CLOSED",
+    "centerColor": "#97143E",
+    "diameterCm": 17,
+    "bloomStage": "OPEN",
+    "colorPattern": "NONE",
+    "category": "RED",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-023-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2301
+      },
+      {
+        "id": "v1",
+        "seed": 2302
+      },
+      {
+        "id": "v2",
+        "seed": 2303
+      }
+    ],
+    "shape": {
+      "outerPetals": 13,
+      "layers": 8,
+      "ruffle": 0.62,
+      "cup": 0.62,
+      "petalWidth": 0.83,
+      "centerRadius": 0.29
+    },
+    "visualAssetBud": "/assets/peonies/pv-023-bud.webp"
+  },
+  {
+    "id": "pv-024",
+    "nameRu": "Уайт Кэп",
+    "originalName": "White Cap",
+    "latinName": "Paeonia 'White Cap'",
+    "primaryColor": "#AC1456",
+    "secondaryColors": [
+      "#FFF5DE"
+    ],
+    "flowerForm": "JAPANESE",
+    "petalShape": "BROAD",
+    "petalDensity": 24,
+    "centerType": "STAMINODES",
+    "centerColor": "#FFF5DE",
+    "diameterCm": 16,
+    "bloomStage": "OPEN",
+    "colorPattern": "BANDED",
+    "category": "OTHER",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-024-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2401
+      },
+      {
+        "id": "v1",
+        "seed": 2402
+      },
+      {
+        "id": "v2",
+        "seed": 2403
+      }
+    ],
+    "shape": {
+      "outerPetals": 9,
+      "layers": 2,
+      "ruffle": 0.33,
+      "cup": 0.3,
+      "petalWidth": 1.32,
+      "centerRadius": 0.52
+    },
+    "visualAssetBud": "/assets/peonies/pv-024-bud.webp"
+  },
+  {
+    "id": "pv-025",
+    "nameRu": "Бартзелла",
+    "originalName": "Bartzella",
+    "latinName": "Paeonia 'Bartzella'",
+    "primaryColor": "#F4DD45",
+    "secondaryColors": [
+      "#AE3C36"
+    ],
+    "flowerForm": "ITO",
+    "petalShape": "WAVY",
+    "petalDensity": 32,
+    "centerType": "STAMENS",
+    "centerColor": "#E4BA4B",
+    "diameterCm": 22,
+    "bloomStage": "OPEN",
+    "colorPattern": "BASE_FLARES",
+    "category": "OTHER",
+    "preliminary": false,
+    "visualAsset": "/assets/peonies/pv-025-open.webp",
+    "visualVariants": [
+      {
+        "id": "v0",
+        "seed": 2501
+      },
+      {
+        "id": "v1",
+        "seed": 2502
+      },
+      {
+        "id": "v2",
+        "seed": 2503
+      }
+    ],
+    "shape": {
+      "outerPetals": 10,
+      "layers": 3,
+      "ruffle": 0.78,
+      "cup": 0.3,
+      "petalWidth": 1.35,
+      "centerRadius": 0.26
+    },
+    "visualAssetBud": "/assets/peonies/pv-025-bud.webp"
+  }
+]

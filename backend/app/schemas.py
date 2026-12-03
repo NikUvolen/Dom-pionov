@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class FlowerInput(BaseModel):
@@ -42,13 +42,105 @@ class CheckoutInput(BaseModel):
         return self
 
 
+class VisualVariant(BaseModel):
+    id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    seed: int = Field(ge=0, le=2147483647)
+
+
+class VisualShape(BaseModel):
+    outerPetals: int = Field(ge=3, le=40)
+    layers: int = Field(ge=1, le=14)
+    ruffle: float = Field(ge=0, le=1)
+    cup: float = Field(ge=0, le=1)
+    petalWidth: float = Field(ge=0.1, le=2)
+    centerRadius: float = Field(ge=0.05, le=0.8)
+
+
+class VisualProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    nameRu: str = Field(default="", max_length=200)
+    originalName: str = Field(default="", max_length=200)
+    latinName: str = Field(default="", max_length=300)
+    primaryColor: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    secondaryColors: list[str] = Field(min_length=1, max_length=4)
+    flowerForm: Literal["DOUBLE", "BOMB", "JAPANESE", "ITO"]
+    petalShape: Literal["BROAD", "ROUNDED", "RUFFLED", "WAVY"]
+    petalDensity: int = Field(ge=1, le=400)
+    centerType: Literal["CLOSED", "DOMED", "LEMON", "STAMINODES", "STAMENS", "LAYERED"]
+    centerColor: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    diameterCm: float = Field(gt=0, le=40)
+    bloomStage: Literal["BUD", "OPEN"]
+    colorPattern: Literal[
+        "NONE", "FLECKS", "BLUSH", "BASE_FLARES", "BANDED", "PALE_EDGE"
+    ]
+    category: Literal["LIGHT", "PINK", "RED", "OTHER"]
+    preliminary: bool = False
+    visualAsset: str | None = None
+    visualAssetBud: str | None = None
+    renderMode: Literal["ASSET", "PARAMETRIC"] = "ASSET"
+    visualVariants: list[VisualVariant] = Field(min_length=1, max_length=12)
+    shape: VisualShape
+
+    @model_validator(mode="after")
+    def validate_profile(self):
+        import re
+        from urllib.parse import urlsplit
+
+        if any(
+            not re.fullmatch(r"#[0-9a-fA-F]{6}", color)
+            for color in self.secondaryColors
+        ):
+            raise ValueError("Некорректный дополнительный цвет")
+        for asset in (self.visualAsset, self.visualAssetBud):
+            if asset is None:
+                continue
+            local = bool(re.fullmatch(r"/assets/[A-Za-z0-9._/-]+", asset)) and all(
+                part not in {".", ".."} for part in asset.split("/")
+            )
+            parsed = urlsplit(asset)
+            external = (
+                parsed.scheme == "https"
+                and bool(parsed.hostname)
+                and not parsed.username
+                and not any(ch.isspace() or ord(ch) < 32 for ch in asset)
+            )
+            if not local and not external:
+                raise ValueError(
+                    "Ресурс должен быть HTTPS-ссылкой или находиться в /assets/"
+                )
+        return self
+
+
 class VarietyInput(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
     name: str = Field(min_length=1, max_length=200)
     color: str = Field(min_length=1, max_length=100)
     price: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     description: str = ""
     photo_url: str | None = None
     active: bool = True
+    name_ru: str | None = Field(
+        default=None, alias="nameRu", min_length=1, max_length=200
+    )
+    original_name: str | None = Field(
+        default=None, alias="originalName", max_length=200
+    )
+    visual_profile_id: str | None = Field(
+        default=None, alias="visualProfileId", max_length=80
+    )
+    visual_profile: VisualProfile | None = Field(default=None, alias="visualProfile")
+
+    @model_validator(mode="after")
+    def profile_id_matches(self):
+        if (
+            self.visual_profile is not None
+            and self.visual_profile_id != self.visual_profile.id
+        ):
+            raise ValueError("Идентификатор профиля не совпадает с профилем")
+        if self.visual_profile_id and self.visual_profile is None:
+            raise ValueError("Для идентификатора необходим профиль")
+        return self
 
 
 class BatchInput(BaseModel):
