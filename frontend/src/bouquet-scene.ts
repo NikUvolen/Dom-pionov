@@ -1,5 +1,6 @@
 import type * as ThreeNS from 'three';
 import type {Flower, Material, Variety} from './types';
+import {flowerVisualSource, flowerSvgDataUri, flowerInstanceVariation, flowerDiameterScale} from './flower-visuals.mjs';
 
 type THREE = typeof ThreeNS;
 
@@ -73,99 +74,6 @@ export function expandInterleavedStems(flowers: Flower[], limit = MAX_RENDERED_S
   }));
   order.sort((a, b) => a.key - b.key);
   return order.map((item) => item.flower);
-}
-
-/** Resolve variety color token with substring matching for Russian color names. */
-function resolveVarietyColor(variety: Variety | undefined, tokens: SceneTokens): string {
-  const raw = (variety?.color || '').toLowerCase();
-  if (raw.includes('бел') || raw.includes('крем')) return tokens.white;
-  if (raw.includes('красн') || raw.includes('борд')) return tokens.red;
-  if (raw.includes('корал') || raw.includes('персик') || raw.includes('оранж')) return tokens.coral;
-  return tokens.pink;
-}
-
-/**
- * Build a cupped, rounded obovate peony petal with vertex-color self-occlusion
- * (deeper tone at the base, luminous along the ruffled upper margin).
- */
-function buildOpenPetalGeometry(THREE: THREE): ThreeNS.BufferGeometry {
-  const segX = 3;
-  const segY = 4;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  for (let iy = 0; iy <= segY; iy++) {
-    const t = iy / segY;
-    const width = 0.14 + 0.44 * Math.pow(Math.sin(Math.PI * (0.04 + 0.9 * t)), 0.62);
-    const shade = 0.72 + 0.28 * Math.pow(t, 0.7);
-    for (let ix = 0; ix <= segX; ix++) {
-      const u = (ix / segX) * 2 - 1;
-      const x = u * width;
-      const y = t - 0.07 * u * u * t * t;
-      const belly = 0.14 * Math.sin(Math.PI * Math.pow(t, 0.85));
-      const sideCup = -0.17 * u * u * Math.sin(Math.PI * t);
-      const ruffle = 0.025 * Math.sin(u * 4.4 + 0.5) * t * t;
-      const lipCurl = t > 0.78 ? 0.028 * Math.pow((t - 0.78) / 0.22, 1.4) : 0;
-      positions.push(x, y, belly + sideCup + ruffle + lipCurl);
-      colors.push(shade, shade * 0.97, shade * 0.99);
-    }
-  }
-
-  for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < segX; ix++) {
-      const a = iy * (segX + 1) + ix;
-      const b = a + (segX + 1);
-      indices.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Build a deeply curved, spherical-lune petal for plump closed peony buds. */
-function buildBudPetalGeometry(THREE: THREE): ThreeNS.BufferGeometry {
-  const segX = 3;
-  const segY = 4;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  for (let iy = 0; iy <= segY; iy++) {
-    const t = iy / segY;
-    const phi = t * Math.PI;
-    const y = 0.5 * (1 - Math.cos(phi));
-    const arcZ = 0.34 * Math.sin(phi);
-    const width = 0.46 * Math.sin(phi * 0.88 + 0.18);
-    const shade = 0.78 + 0.22 * Math.pow(t, 0.65);
-    for (let ix = 0; ix <= segX; ix++) {
-      const u = (ix / segX) * 2 - 1;
-      const x = u * width;
-      const z = arcZ - 0.15 * u * u * Math.sin(phi);
-      positions.push(x, y, z);
-      colors.push(shade, shade * 0.98, shade);
-    }
-  }
-
-  for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < segX; ix++) {
-      const a = iy * (segX + 1) + ix;
-      const b = a + (segX + 1);
-      indices.push(a, a + 1, b, a + 1, b + 1, b);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
 }
 
 /** Merge raw triangle buffers (positions + indices) into a single BufferGeometry. */
@@ -429,6 +337,7 @@ export function renderBouquetScene(
   track: <T extends {dispose: () => void}>(instance: T) => T,
   registerGeo: <T extends {dispose: () => void}>(g: T) => T,
   registerMat: <T extends {dispose: () => void}>(m: T) => T,
+  onTextureReady: () => void = () => {},
 ): {cameraDistance: number; targetY: number} {
   const warmGround = new THREE.Color(tokens.white).lerp(new THREE.Color(tokens.ground), 0.2);
   scene.add(new THREE.HemisphereLight(tokens.light, warmGround, 1.3));
@@ -496,146 +405,53 @@ export function renderBouquetScene(
     }
   });
 
-  const openPlans = plans.filter((p) => p.flower.stage === 'OPEN');
-  const budPlans = plans.filter((p) => p.flower.stage === 'BUD');
-
-  const petalMat = registerMat(
-    new THREE.MeshStandardMaterial({
-      color: tokens.light,
-      vertexColors: true,
-      roughness: 0.62,
-      metalness: 0.0,
-      side: THREE.DoubleSide,
-    }),
-  );
-
-  const headMatrix = new THREE.Matrix4();
-  const localMatrix = new THREE.Matrix4();
-  const xAxis = new THREE.Vector3(1, 0, 0);
-
-  if (openPlans.length) {
-    const layerCounts = [6, 7, 6, 6, 5];
-    const petalsPerHead = 30;
-    const openGeo = registerGeo(buildOpenPetalGeometry(THREE));
-    const openMesh = track(
-      new THREE.InstancedMesh(openGeo, petalMat, openPlans.length * petalsPerHead),
-    );
-    scene.add(openMesh);
-
-    const stamenGeo = registerGeo(new THREE.SphereGeometry(0.04, 6, 4));
-    const stamenMat = registerMat(
-      new THREE.MeshStandardMaterial({color: '#ecd07a', roughness: 0.72}),
-    );
-    const stamenMesh = track(new THREE.InstancedMesh(stamenGeo, stamenMat, openPlans.length));
-    scene.add(stamenMesh);
-
-    let inst = 0;
-    openPlans.forEach((plan, pIdx) => {
-      const variety = input.varieties.find((v) => v.id === plan.flower.variety_id);
-      const base = new THREE.Color(resolveVarietyColor(variety, tokens));
-      const headRot = new THREE.Quaternion().setFromUnitVectors(up, plan.headDir);
-      headMatrix.compose(plan.headPos, headRot, new THREE.Vector3(1, 1, 1));
-
-      dummy.position.set(0, 0.048, 0);
-      dummy.quaternion.identity();
-      dummy.scale.set(1, 0.62, 1);
-      dummy.updateMatrix();
-      localMatrix.multiplyMatrices(headMatrix, dummy.matrix);
-      stamenMesh.setMatrixAt(pIdx, localMatrix);
-
-      for (let layer = 0; layer < layerCounts.length; layer++) {
-        const count = layerCounts[layer]!;
-        const outer = 1 - layer / (layerCounts.length - 1);
-        for (let j = 0; j < count; j++) {
-          const angle = (2 * Math.PI * j) / count + layer * 1.17 + plan.seed * 0.37;
-          const tilt = 0.12 + outer * 0.9 + 0.035 * signedNoise(plan.seed + j, layer);
-          const radius = 0.012 + outer * 0.062;
-          const length = (0.145 + outer * 0.068) * (1 + 0.04 * signedNoise(plan.seed + layer, j));
-          const widthScale = length * (0.94 + outer * 0.14);
-
-          dummy.position.set(
-            Math.sin(angle) * radius,
-            -0.008 + layer * 0.014,
-            Math.cos(angle) * radius,
-          );
-          dummy.quaternion
-            .setFromAxisAngle(up, angle)
-            .multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, tilt));
-          dummy.scale.set(widthScale, length, length);
-          dummy.updateMatrix();
-          localMatrix.multiplyMatrices(headMatrix, dummy.matrix);
-          openMesh.setMatrixAt(inst, localMatrix);
-
-          const lightnessShift = (1 - outer) * 0.06 - 0.03 + 0.015 * signedNoise(j, layer);
-          const shade = base.clone().offsetHSL(0, outer * 0.04, lightnessShift);
-          openMesh.setColorAt(inst, shade);
-          inst++;
-        }
-      }
-    });
-  }
-
-  if (budPlans.length) {
-    const budCounts = [5, 6, 5, 4];
-    const petalsPerBud = 20;
-    const budGeo = registerGeo(buildBudPetalGeometry(THREE));
-    const budMesh = track(
-      new THREE.InstancedMesh(budGeo, petalMat, budPlans.length * petalsPerBud),
-    );
-    const coreGeo = registerGeo(new THREE.SphereGeometry(0.068, 8, 6));
-    const coreMat = registerMat(
-      new THREE.MeshStandardMaterial({color: tokens.light, roughness: 0.64}),
-    );
-    const coreMesh = track(new THREE.InstancedMesh(coreGeo, coreMat, budPlans.length));
-    scene.add(budMesh, coreMesh);
-
-    let inst = 0;
-    budPlans.forEach((plan, bIdx) => {
-      const variety = input.varieties.find((v) => v.id === plan.flower.variety_id);
-      const base = new THREE.Color(resolveVarietyColor(variety, tokens));
-      const headRot = new THREE.Quaternion().setFromUnitVectors(up, plan.headDir);
-      headMatrix.compose(plan.headPos, headRot, new THREE.Vector3(1, 1, 1));
-
-      // Solid inner core prevents hollow top gap when viewing buds from above.
-      dummy.position.set(0, 0.098, 0);
-      dummy.quaternion.identity();
-      dummy.scale.set(0.95, 1.08, 0.95);
-      dummy.updateMatrix();
-      localMatrix.multiplyMatrices(headMatrix, dummy.matrix);
-      coreMesh.setMatrixAt(bIdx, localMatrix);
-      coreMesh.setColorAt(bIdx, base.clone().offsetHSL(0, 0.02, 0.05));
-
-      for (let layer = 0; layer < budCounts.length; layer++) {
-        const count = budCounts[layer]!;
-        const outer = 1 - layer / (budCounts.length - 1);
-        for (let j = 0; j < count; j++) {
-          const angle = (2 * Math.PI * j) / count + layer * 1.05 + plan.seed * 0.41;
-          const tilt = -0.04 + outer * 0.16;
-          const radius = 0.008 + outer * 0.022;
-          const size = (0.155 + outer * 0.028) * (1 + 0.03 * signedNoise(plan.seed, j + layer));
-
-          dummy.position.set(
-            Math.sin(angle) * radius,
-            -0.008 + layer * 0.007,
-            Math.cos(angle) * radius,
-          );
-          dummy.quaternion
-            .setFromAxisAngle(up, angle)
-            .multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, tilt));
-          dummy.scale.set(size * 0.92, size, size);
-          dummy.updateMatrix();
-          localMatrix.multiplyMatrices(headMatrix, dummy.matrix);
-          budMesh.setMatrixAt(inst, localMatrix);
-
-          const shade = base
-            .clone()
-            .offsetHSL(0, 0.02, -0.025 + (1 - outer) * 0.045 + 0.012 * signedNoise(j, layer));
-          budMesh.setColorAt(inst, shade);
-          inst++;
-        }
-      }
-    });
-  }
+  // Transparent flower portraits share one bounded material per profile/stage/variant.
+  // Each flower plane follows its stem orientation; instances stay depth sorted in 3D.
+  const heads = new Map<string, ThreeNS.MeshBasicMaterial>();
+  const headGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
+  const byVariety = new Map(input.varieties.map((v) => [v.id, v]));
+  const occurrences = new Map<string, number>();
+  const textureLoader = new THREE.TextureLoader();
+  let alive = true;
+  track({dispose: () => { alive = false; }});
+  plans.forEach((plan) => {
+    const variety = byVariety.get(plan.flower.variety_id);
+    const profile = variety?.visualProfile || null;
+    const profileId = variety?.visualProfileId || profile?.id || `unprofiled-${plan.flower.variety_id}`;
+    const occurrenceKey = `${plan.flower.variety_id}:${plan.flower.stage}`;
+    const occurrence = occurrences.get(occurrenceKey) || 0;
+    occurrences.set(occurrenceKey, occurrence + 1);
+    const variation = flowerInstanceVariation(profileId, plan.flower.stage, occurrence);
+    const variantSeeds = Array.isArray(profile?.visualVariants) ? profile.visualVariants : [];
+    const variantSeed = Number(variantSeeds[variation.variant]?.seed) || variation.variant + 1;
+    const key = `${profileId}:${plan.flower.stage}:${variation.variant}`;
+    let material = heads.get(key);
+    if (!material) {
+      const svgProfile = profile || {id: profileId, primaryColor: '#e5c4ca', secondaryColors: ['#f4e3e5']};
+      const url = flowerVisualSource(svgProfile, {stage: plan.flower.stage, seed: variantSeed});
+      const fallbackUrl = flowerSvgDataUri(svgProfile, {stage: plan.flower.stage, seed: variantSeed});
+      material = registerMat(new THREE.MeshBasicMaterial({transparent: true, alphaTest: 0.015, depthWrite: false, side: THREE.DoubleSide, toneMapped: false}));
+      const target = material;
+      const texture = track(textureLoader.load(url, () => { if (alive) onTextureReady(); }, undefined, () => {
+        if (!alive || url === fallbackUrl) return;
+        const fallbackTexture = track(textureLoader.load(fallbackUrl, () => { if (alive) onTextureReady(); }));
+        fallbackTexture.colorSpace = THREE.SRGBColorSpace;
+        target.map = fallbackTexture;
+        target.needsUpdate = true;
+      }));
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 2;
+      material.map = texture;
+      heads.set(key, material);
+    }
+    const head = new THREE.Mesh(headGeo, material);
+    head.position.copy(plan.headPos).addScaledVector(plan.headDir, 0.02);
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), plan.headDir);
+    head.rotateZ(variation.rotation);
+    const size = 0.46 * flowerDiameterScale(profile) * variation.scale * (plan.flower.stage === 'BUD' ? 0.72 : 1);
+    head.scale.set(size, size * variation.opening, 1);
+    scene.add(head);
+  });
 
   // Optional wrapping paper / film cradling the flower dome and cinched at waist.
   const wrapWaistR = Math.max(waistRadius + 0.04, 0.13);

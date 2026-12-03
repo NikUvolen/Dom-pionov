@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import {onMounted, onUnmounted, ref, watch} from 'vue';
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue';
 import {createPreview, PreviewLifecycle, trackInstances} from '../preview.mjs';
 import type {Flower, Material, Variety} from '../types';
+import FlowerPortrait from './FlowerPortrait.vue';
 
 const props = defineProps<{
   flowers: Flower[];
@@ -14,6 +15,16 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const fallback = ref(false);
 const canReset = ref(false);
 const lifecycle = new PreviewLifecycle();
+const fallbackFlowers = computed(() => {
+  const result: {variety: Variety; stage: 'BUD' | 'OPEN'; variant: number}[] = [];
+  for (const flower of props.flowers) {
+    const variety = props.varieties.find(v => v.id === flower.variety_id);
+    if (!variety) continue;
+    for (let i = 0; i < flower.quantity && result.length < 20; i++) result.push({variety, stage: flower.stage, variant: i});
+    if (result.length >= 20) break;
+  }
+  return result;
+});
 let resetViewHandler: (() => void) | null = null;
 
 function resetView() {
@@ -78,6 +89,7 @@ async function render() {
         return m;
       };
 
+      const draw = () => renderer.render(scene, camera);
       const {cameraDistance, targetY} = renderBouquetScene(
         THREE,
         scene,
@@ -97,15 +109,15 @@ async function render() {
         track,
         registerGeo,
         registerMat,
+        draw,
       );
 
       const applyDefaultCamera = () => {
-        camera.position.set(0.2, targetY + cameraDistance * 0.34, cameraDistance * 0.94);
+        camera.position.set(0.2, targetY + cameraDistance * 0.78, cameraDistance * 0.69);
         controls.target.set(0, targetY, 0);
         controls.update();
       };
 
-      const draw = () => renderer.render(scene, camera);
       controls.addEventListener('change', draw);
       resetViewHandler = applyDefaultCamera;
       canReset.value = snapshot.flowers.some((f: Flower) => f.quantity > 0);
@@ -132,10 +144,7 @@ onUnmounted(() => lifecycle.stop());
     <div v-if="fallback" class="preview-fallback">
       <strong>Предварительный состав</strong>
       <div class="fallback-blooms" aria-hidden="true">
-        <span
-          v-for="(_, i) in Math.min(flowers.reduce((n, f) => n + f.quantity, 0), 20)"
-          :key="i"
-        ></span>
+        <FlowerPortrait v-for="(flower, i) in fallbackFlowers" :key="i" :variety="flower.variety" :stage="flower.stage" :variant="flower.variant" class="fallback-flower" />
       </div>
       <p v-for="flower in flowers" :key="flower.variety_id">
         {{ varieties.find((v) => v.id === flower.variety_id)?.name || 'Пион' }}:
@@ -151,3 +160,7 @@ onUnmounted(() => lifecycle.stop());
     </p>
   </div>
 </template>
+
+<style scoped>
+.fallback-flower { width: 52px; height: 52px; object-fit: contain; }
+</style>

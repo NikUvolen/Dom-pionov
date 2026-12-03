@@ -1,0 +1,128 @@
+{
+  "generatedAt": "2026-12-04",
+  "generator": "Built-in Imagegen",
+  "usage": "Generated illustrative visual assets, not cultivar identification evidence and not photographs of the farm.",
+  "technicalProcessing": "PNG preserved in .runtime; cwebp quality 88, alpha quality 100, resize 768x768; no cropping or compositing.",
+  "assets": [
+    {
+      "profileId": "pv-014",
+      "name": "Suzette",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-0cb33381-b3ed-46ef-8c25-40b9a9b8c18d.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Suzette: Full double pink-lilac flower, base dusty mauve pink #D991B5 with richer lilac-pink #B96A9A in the densely raised central folds. Broad slightly rounded outer guard petals, softly curled medium inner petals creating a compact domed irregular center, not a perfect spiral; dense but visible ruffled petal structure.",
+      "illustrative": true,
+      "targetPath": "frontend/public/assets/peonies/pv-014-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-014-open.png",
+      "stage": "OPEN"
+    },
+    {
+      "profileId": "pv-015",
+      "name": "Alexander Fleming",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-703edbbd-d7a0-4569-8126-0b9c630894f6.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Alexander Fleming: Very dense full double flower with numerous layered raspberry pink #D85B94 petals and lighter pink #EE91B9 edges and tips. Many broad outer petals, a profusion of smaller curled overlapping inner petals, closed densely layered center with no stamens visible. Irregular feathery ruffled pale edges, lush voluminous rose form, natural asymmetry.",
+      "illustrative": true,
+      "targetPath": "frontend/public/assets/peonies/pv-015-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-015-open.png",
+      "stage": "OPEN"
+    },
+    {
+      "profileId": "pv-016",
+      "name": "Double Pink",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-948b7f69-e51e-406f-b812-301557a48e14.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Double Pink: Preliminary illustrative double peony profile: soft clear warm rose pink #EBA3BE with delicate pale pink #F5CBDB highlights. A generous full rounded bloom with wide gently cupped outer petals and fluffy abundant smaller irregular inner petals, folded paper-soft textures, dense closed center, distinct softly rounded uneven silhouette.",
+      "illustrative": true,
+      "targetPath": "frontend/public/assets/peonies/pv-016-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-016-open.png",
+      "stage": "OPEN"
+    },
+    {
+      "profileId": "pv-017",
+      "name": "Москвич",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-94fc8d18-8e56-4579-a871-320ffe9aeeb9.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Москвич: Tender flesh-pink full double flower, very pale blushing beige pink #F2DAD5 blending to almost ivory white #FFFDF3 tips. Broad soft lightly crimped guard petals, delicate irregular full layered center, matte thin translucent-looking petal tissue, naturally loose and airy fullness rather than a tight dark pink pompom.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-017-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-017-open.png"
+    },
+    {
+      "profileId": "pv-018",
+      "name": "Памяти Гагарина",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-65775d17-0d43-4317-b8f0-d3f488fa8d51.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Памяти Гагарина: A full double cream-blush peony, pale creamy pink #F2CFD6 with ONLY a few tiny irregular raspberry #BC3665 marks on central petals. Many broad softly folded light petals around a dense closed ivory-blush heart. Raspberry is sparse flecking, NOT a ring or fully pink center. Rounded abundant asymmetrical bloom, velvety matte real tissues.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-018-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-018-open.png"
+    },
+    {
+      "profileId": "pv-019",
+      "name": "Edulis Superba",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-29c3da09-0644-43a3-8e17-a66bae462abd.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Edulis Superba: Lush lilac-pink double peony, saturated orchid rose #CE649D with lighter lilac-rose #E394BC petal rims. A rich raised crowded center formed by many narrower irregular wavy petals, wider rounded outer guards, deeply pleated feathery folds and slight natural asymmetric silhouette, no visible stamens.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-019-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-019-open.png"
+    },
+    {
+      "profileId": "pv-020",
+      "name": "Kansas",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-fdcb67a2-0425-46d5-9130-79a4b51821c8.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Kansas: Full double carmine-red peony, intense cool crimson #BD174D with raspberry #D83D68 undertones. Large broad outer petals, densely crowded broad ruffled inner petals forming an irregular closed rose-like center; natural matte red tissue with deeper folds, no visible yellow stamens. Round yet irregular full flower, not a globe pompom.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-020-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-020-open.png"
+    },
+    {
+      "profileId": "pv-021",
+      "name": "Command Performance",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-b2cd6ad2-7ca1-4581-ab45-fae48880f12f.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Command Performance: EXCEPTIONALLY LARGE bomb-form red peony. Scarlet-red #C41E3A outer petals with softer warm red #E34D59 highlights. A few very broad spreading cupped outer guards cradle a huge tall dense central bomb of numerous broad folded curled petals, striking volumetric height. Irregular lush asymmetric head, full densely closed center, no yellow stamens. The silhouette is monumental, wide outer guards framing a voluminous raised central mass.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-021-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-021-open.png"
+    },
+    {
+      "profileId": "pv-022",
+      "name": "Red Grace",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-0dfd7792-e567-427e-9f52-223777b179fe.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Red Grace: Distinctive tightly GLOBULAR bomb-form peony, deep saturated ruby red #A30E2D with subtle crimson #C62A45 highlights and dark ruby shadows. Enormous dense spherical raised inner ball of hundreds of fine narrower deeply ruffled crimped petals, backed by only a restrained collar of broader guard petals. Narrower center petals and a rounder globular dense silhouette than Command Performance. No stamens, no hole, no flat rose spiral. Matte velvety ruby tissue.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-022-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-022-open.png"
+    },
+    {
+      "profileId": "pv-023",
+      "name": "Red Magic",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-ddea184e-f505-46e2-abf8-5b9391742bd7.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Red Magic: Dark purplish red FULL DOUBLE peony, primary deep wine raspberry #97143E with burgundy-magenta #BA305B highlights. Many overlapping broad matte cupped petals, deeply shadowed crowded closed heart, rich velvety texture, uneven softly ruffled edges. Darker and more purple than bright carmine Kansas, irregular deep burgundy folds, no yellow stamens.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-023-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-023-open.png"
+    },
+    {
+      "profileId": "pv-024",
+      "name": "White Cap",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-24392cf9-5bda-4381-aa38-b3b722cab49a.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: White Cap: Japanese-form peony, NOT a conventional full double. Exactly one loose outer whorl of 8 to 10 broad gently cupped dark raspberry-magenta #AC1456 guard petals, naturally irregular and slightly wavy. A HUGE contrasting fluffy creamy ivory #FFF5DE central dome taking up almost half the bloom's diameter, formed from HUNDREDS OF LONG NARROW TWISTED RIBBON-LIKE STAMINODES, like delicately curled ivory shredded ribbons densely overlapping, not normal broad petals and not straight rods. Entire center filled, no hole, no visible yellow stamens. Dramatic magenta outer bowl and creamy white fluffy heart, matching a genuine Japanese White Cap morphology.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-024-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-024-open.png"
+    },
+    {
+      "profileId": "pv-025",
+      "name": "Bartzella",
+      "generatedSourcePath": "/Users/nikuvolen/.codex/generated_images/01a23e18-8584-7913-908f-4548edf51fb4/exec-d53cfa90-6f1d-42c2-a632-085ed75b5c36.png",
+      "prompt": "Generate ONE complete isolated peony flower HEAD for a realistic bouquet-building application. Photorealistic macro botanical product photograph, directly overhead tilted only 12 degrees, diffuse upper-left daylight, real delicate matte petal tissue with tiny veins and naturally irregular folded ruffled edges; rich subtle occlusion shadows between petals, natural slight asymmetry. Truly transparent alpha background, square image with the entire bloom surrounded by 12% empty padding on EVERY edge. No stem, leaves, text, frame, rectangle, outside cast shadow, plastic gloss, geometric mandala, central hole or artificial outlines. One open flower only. Consistent soft daylight photographic style across a cultivar collection. Individual morphology: Bartzella: Itoh intersectional hybrid, distinctive semi-double yellow flower: 2 to 3 irregular rows of exceptionally broad softly crinkled WAVY lemon-yellow #F4DD45 petals, overlapping but NOT a packed double pompom. Tiny dark red #AE3C36 basal flares ONLY where each innermost petal joins the very central heart, NEVER red spots across petal centers or tips. Visible intricate ring of golden stamens and pollen around small natural central pistils. Open sunlit yellow bowl with gold heart, softly irregular undulating broad petals and asymmetry.",
+      "illustrative": true,
+      "stage": "OPEN",
+      "targetPath": "frontend/public/assets/peonies/pv-025-open.webp",
+      "rawPath": ".runtime/peony-assets/raw/pv-025-open.png"
+    }
+  ]
+}
