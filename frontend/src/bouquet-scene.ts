@@ -1,6 +1,11 @@
 import type * as ThreeNS from 'three';
 import type {Flower, Material, Variety} from './types';
-import {flowerVisualSource, flowerSvgDataUri, flowerInstanceVariation, flowerDiameterScale} from './flower-visuals.mjs';
+import {
+  buildPeonyGeometrySet,
+  PeonyMaterialLibrary,
+  PeonyPetalBatcher,
+  populatePeonyHead,
+} from './peony-3d.mjs';
 
 type THREE = typeof ThreeNS;
 
@@ -275,9 +280,9 @@ export function planBouquetStems(
     const radialFrac = count === 1 ? 0 : Math.sqrt((i + 0.35) / count);
     const radius = radialFrac * domeRadius;
 
-    const jx = signedNoise(i + baseSeed, 1) * 0.018;
-    const jz = signedNoise(i + baseSeed, 2) * 0.018;
-    const jy = signedNoise(i + baseSeed, 3) * 0.036;
+    const jx = signedNoise(i + baseSeed, 1) * 0.022;
+    const jz = signedNoise(i + baseSeed, 2) * 0.022;
+    const jy = signedNoise(i + baseSeed, 3) * 0.052;
 
     const hx = (count === 1 ? 0.03 : Math.cos(angle) * radius) + jx;
     const hz = (count === 1 ? 0.02 : Math.sin(angle) * radius) + jz;
@@ -374,13 +379,38 @@ export function renderBouquetScene(
   const up = new THREE.Vector3(0, 1, 0);
   const dummy = new THREE.Object3D();
 
+  const peonyGeos = buildPeonyGeometrySet(THREE, registerGeo);
+  const peonyMats = new PeonyMaterialLibrary(THREE, registerMat, track);
+  const petalBatcher = new PeonyPetalBatcher();
+  const byVariety = new Map(input.varieties.map((v) => [v.id, v]));
+  const occurrences = new Map<string, number>();
+
   plans.forEach((plan, i) => {
-    const tube = registerGeo(new THREE.TubeGeometry(plan.curve, 5, 0.0115, 5, false));
+    const tube = registerGeo(new THREE.TubeGeometry(plan.curve, 8, 0.0115, 6, false));
     scene.add(new THREE.Mesh(tube, stemMat));
 
-    dummy.position.copy(plan.headPos).addScaledVector(plan.headDir, -0.022);
+    const variety = byVariety.get(plan.flower.variety_id);
+    const occurrenceKey = `${plan.flower.variety_id}:${plan.flower.stage}`;
+    const occurrence = occurrences.get(occurrenceKey) || 0;
+    occurrences.set(occurrenceKey, occurrence + 1);
+
+    const {headScale} = populatePeonyHead(
+      THREE,
+      plan.headPos,
+      plan.headDir,
+      plan.seed,
+      plan.flower.stage,
+      variety,
+      occurrence,
+      tokens,
+      peonyGeos,
+      peonyMats,
+      petalBatcher,
+    );
+
+    dummy.position.copy(plan.headPos).addScaledVector(plan.headDir, -0.014 * headScale);
     dummy.quaternion.setFromUnitVectors(up, plan.headDir);
-    const calyxScale = plan.flower.stage === 'BUD' ? 0.92 : 1.04;
+    const calyxScale = headScale * (plan.flower.stage === 'BUD' ? 0.96 : 1.02);
     dummy.scale.set(calyxScale, calyxScale, calyxScale);
     dummy.updateMatrix();
     calyxMesh.setMatrixAt(i, dummy.matrix);
@@ -405,53 +435,10 @@ export function renderBouquetScene(
     }
   });
 
-  // Transparent flower portraits share one bounded material per profile/stage/variant.
-  // Each flower plane follows its stem orientation; instances stay depth sorted in 3D.
-  const heads = new Map<string, ThreeNS.MeshBasicMaterial>();
-  const headGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
-  const byVariety = new Map(input.varieties.map((v) => [v.id, v]));
-  const occurrences = new Map<string, number>();
-  const textureLoader = new THREE.TextureLoader();
-  let alive = true;
-  track({dispose: () => { alive = false; }});
-  plans.forEach((plan) => {
-    const variety = byVariety.get(plan.flower.variety_id);
-    const profile = variety?.visualProfile || null;
-    const profileId = variety?.visualProfileId || profile?.id || `unprofiled-${plan.flower.variety_id}`;
-    const occurrenceKey = `${plan.flower.variety_id}:${plan.flower.stage}`;
-    const occurrence = occurrences.get(occurrenceKey) || 0;
-    occurrences.set(occurrenceKey, occurrence + 1);
-    const variation = flowerInstanceVariation(profileId, plan.flower.stage, occurrence);
-    const variantSeeds = Array.isArray(profile?.visualVariants) ? profile.visualVariants : [];
-    const variantSeed = Number(variantSeeds[variation.variant]?.seed) || variation.variant + 1;
-    const key = `${profileId}:${plan.flower.stage}:${variation.variant}`;
-    let material = heads.get(key);
-    if (!material) {
-      const svgProfile = profile || {id: profileId, primaryColor: '#e5c4ca', secondaryColors: ['#f4e3e5']};
-      const url = flowerVisualSource(svgProfile, {stage: plan.flower.stage, seed: variantSeed});
-      const fallbackUrl = flowerSvgDataUri(svgProfile, {stage: plan.flower.stage, seed: variantSeed});
-      material = registerMat(new THREE.MeshBasicMaterial({transparent: true, alphaTest: 0.015, depthWrite: false, side: THREE.DoubleSide, toneMapped: false}));
-      const target = material;
-      const texture = track(textureLoader.load(url, () => { if (alive) onTextureReady(); }, undefined, () => {
-        if (!alive || url === fallbackUrl) return;
-        const fallbackTexture = track(textureLoader.load(fallbackUrl, () => { if (alive) onTextureReady(); }));
-        fallbackTexture.colorSpace = THREE.SRGBColorSpace;
-        target.map = fallbackTexture;
-        target.needsUpdate = true;
-      }));
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 2;
-      material.map = texture;
-      heads.set(key, material);
-    }
-    const head = new THREE.Mesh(headGeo, material);
-    head.position.copy(plan.headPos).addScaledVector(plan.headDir, 0.02);
-    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), plan.headDir);
-    head.rotateZ(variation.rotation);
-    const size = 0.46 * flowerDiameterScale(profile) * variation.scale * (plan.flower.stage === 'BUD' ? 0.72 : 1);
-    head.scale.set(size, size * variation.opening, 1);
-    scene.add(head);
-  });
+  petalBatcher.flush(THREE, scene, track);
+  if (typeof onTextureReady === 'function') {
+    void onTextureReady;
+  }
 
   // Optional wrapping paper / film cradling the flower dome and cinched at waist.
   const wrapWaistR = Math.max(waistRadius + 0.04, 0.13);
