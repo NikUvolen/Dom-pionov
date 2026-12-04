@@ -32,7 +32,7 @@ from .models import (
     User,
     Variety,
 )
-from .rules import configured_discount, discount_percent, next_status
+from .rules import configured_discount, discount_percent, material_quantity, next_status
 from .schemas import CheckoutInput
 
 CENT = Decimal("0.01")
@@ -49,14 +49,30 @@ def paid_total(db: Session, order_id: int) -> Decimal:
     )
 
 
+def resolve_material_quantity(db: Session, kind: str, stems: int) -> Decimal:
+    """Resolve material consumption per bouquet from DB norms or default TЗ rules."""
+    norm = db.scalar(
+        select(MaterialNorm)
+        .where(
+            MaterialNorm.kind == kind,
+            MaterialNorm.min_stems <= stems,
+            MaterialNorm.max_stems.is_(None) | (MaterialNorm.max_stems >= stems),
+        )
+        .order_by(MaterialNorm.min_stems.desc())
+    )
+    if norm:
+        return norm.quantity + norm.increment_per_ten * max(0, (stems - 40 + 9) // 10)
+    return material_quantity(kind, stems)
+
+
 def calculate(
     db: Session,
     data: CheckoutInput,
-    user: User,
+    user: User | None,
     customer_override: Customer | None = None,
 ) -> dict:
-    customer = customer_override or db.scalar(
-        select(Customer).where(Customer.user_id == user.id)
+    customer = customer_override or (
+        db.scalar(select(Customer).where(Customer.user_id == user.id)) if user else None
     )
     # A qualifying prior purchase is completed, still has goods after product
     # returns, and its remaining collectible total is fully paid (including taxi).
@@ -145,23 +161,7 @@ def calculate(
             if not material or not material.active or material.kind not in expected:
                 raise HTTPException(409, "Оформление недоступно")
             stems = sum(f.quantity for f in item.flowers)
-            norm = db.scalar(
-                select(MaterialNorm)
-                .where(
-                    MaterialNorm.kind == material.kind,
-                    MaterialNorm.min_stems <= stems,
-                    (
-                        MaterialNorm.max_stems.is_(None)
-                        | (MaterialNorm.max_stems >= stems)
-                    ),
-                )
-                .order_by(MaterialNorm.min_stems.desc())
-            )
-            if not norm:
-                raise HTTPException(409, "Не настроена норма расхода материала")
-            quantity = norm.quantity + norm.increment_per_ten * max(
-                0, (stems - 40 + 9) // 10
-            )
+            quantity = resolve_material_quantity(db, material.kind, stems)
             decoration += material.sale_price * quantity
             mats.append((material, quantity))
         resolved.append((item, entries, mats))
@@ -302,7 +302,9 @@ def create_order(
         )
         if (
             not recommendation
-            or recommendation.user_id != user.id
+            or (
+                recommendation.user_id is not None and recommendation.user_id != user.id
+            )
             or recommendation.order_id is not None
         ):
             raise HTTPException(409, "Подбор недоступен")

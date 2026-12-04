@@ -70,6 +70,12 @@ def current_user(access_token: str | None, db: Session) -> User:
         raise HTTPException(401, "Необходим вход") from None
 
 
+def optional_current_user(access_token: str | None, db: Session) -> User | None:
+    if not access_token:
+        return None
+    return current_user(access_token=access_token, db=db)
+
+
 def require_seller(user: User) -> User:
     if user.role != "SELLER":
         raise HTTPException(403, "Недостаточно прав")
@@ -83,6 +89,22 @@ def csrf(request: Request, csrf_token: str | None, x_csrf_token: str | None) -> 
         or (not secrets.compare_digest(csrf_token, x_csrf_token))
     ):
         raise HTTPException(403, "Ошибка проверки запроса")
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") not in os.getenv(
+        "ALLOWED_ORIGINS", "http://localhost:5173"
+    ).split(","):
+        raise HTTPException(403, "Недопустимый источник запроса")
+
+
+def optional_csrf(
+    request: Request,
+    access_token: str | None,
+    csrf_token: str | None,
+    x_csrf_token: str | None,
+) -> None:
+    if access_token or csrf_token:
+        csrf(request=request, csrf_token=csrf_token, x_csrf_token=x_csrf_token)
+        return
     origin = request.headers.get("origin")
     if origin and origin.rstrip("/") not in os.getenv(
         "ALLOWED_ORIGINS", "http://localhost:5173"

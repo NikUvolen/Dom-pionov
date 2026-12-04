@@ -29,6 +29,12 @@ def current_user(
     return auth_service.current_user(access_token=access_token, db=db)
 
 
+def optional_current_user(
+    access_token: str | None = Cookie(default=None), db: Session = Depends(get_db)
+) -> User | None:
+    return auth_service.optional_current_user(access_token=access_token, db=db)
+
+
 def require_seller(user: User = Depends(current_user)) -> User:
     return auth_service.require_seller(user=user)
 
@@ -40,6 +46,20 @@ def csrf(
 ) -> None:
     return auth_service.csrf(
         request=request, csrf_token=csrf_token, x_csrf_token=x_csrf_token
+    )
+
+
+def optional_csrf(
+    request: Request,
+    access_token: str | None = Cookie(default=None),
+    csrf_token: str | None = Cookie(default=None),
+    x_csrf_token: str | None = Header(default=None),
+) -> None:
+    return auth_service.optional_csrf(
+        request=request,
+        access_token=access_token,
+        csrf_token=csrf_token,
+        x_csrf_token=x_csrf_token,
     )
 
 

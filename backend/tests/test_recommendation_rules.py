@@ -553,3 +553,219 @@ def test_loyalty_excludes_fully_refunded_and_unpaid_completed_orders():
         )
         db.commit()
         assert calculate(db, request, user)["discount_percent"] == Decimal(3)
+
+
+def test_recommendations_fallback_to_default_norms_and_allow_guest_user():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.db import Base
+    from backend.app.models import CutBatch, Material, Variety
+    from backend.app.recommendations import RecommendationInput, recommend
+
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        flower = Variety(
+            name="Боул оф Крим", color="Кремово-белый", price=100, active=True
+        )
+        material = Material(
+            name="Крафт-бумага",
+            kind="PAPER",
+            unit="м",
+            sale_price=50,
+            unit_cost=0,
+            stock=10,
+            reserved=0,
+            active=True,
+        )
+        db.add_all([flower, material])
+        db.flush()
+        db.add(
+            CutBatch(
+                variety_id=flower.id, stage="OPEN", cut_date=today, stock=5, reserved=0
+            )
+        )
+        db.commit()
+        # No MaterialNorm rows at all: should still succeed using rules.material_quantity (0.6m * 50 = 30)
+        res = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="нежное",
+                color="Белые и кремовые",
+                size=3,
+                budget=Decimal(500),
+                packaging_id=material.id,
+                desired_date=today,
+                stage="OPEN",
+            ),
+            db,
+            None,
+        )
+        assert len(res["items"]) == 1
+        assert res["items"][0]["quantity"] == 3
+        assert Decimal(res["total"]) == Decimal("330.00")
+
+
+def test_recommendations_build_mix_from_available_varieties_when_single_is_short():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.db import Base
+    from backend.app.models import CutBatch, Variety
+    from backend.app.recommendations import RecommendationInput, recommend
+
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        v1 = Variety(name="Сюзетт", color="Розовый", price=100, active=True)
+        v2 = Variety(
+            name="Александр Флеминг", color="Светло-розовый", price=120, active=True
+        )
+        db.add_all([v1, v2])
+        db.flush()
+        db.add_all(
+            [
+                CutBatch(
+                    variety_id=v1.id, stage="OPEN", cut_date=today, stock=3, reserved=0
+                ),
+                CutBatch(
+                    variety_id=v2.id, stage="OPEN", cut_date=today, stock=3, reserved=0
+                ),
+            ]
+        )
+        db.commit()
+        res = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="яркое",
+                color="розовый",
+                size=5,
+                budget=Decimal(1000),
+                desired_date=today,
+                stage="OPEN",
+            ),
+            db,
+            None,
+        )
+        best = res["items"][0]
+        assert best["composition_type"] == "MIX"
+        assert best["quantity"] == 5
+        assert len(best["flowers"]) == 2
+        assert sum(f["quantity"] for f in best["flowers"]) == 5
+
+
+def test_recommendations_report_exact_reasons_when_impossible():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from backend.app.db import Base
+    from backend.app.models import CutBatch, Material, Variety
+    from backend.app.recommendations import RecommendationInput, recommend
+
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        v_pink = Variety(name="Сюзетт", color="Розовый", price=300, active=True)
+        mat_empty = Material(
+            name="Бумага",
+            kind="PAPER",
+            unit="м",
+            sale_price=10,
+            unit_cost=0,
+            stock=0,
+            reserved=0,
+            active=True,
+        )
+        db.add_all([v_pink, mat_empty])
+        db.flush()
+        db.add(
+            CutBatch(
+                variety_id=v_pink.id, stage="BUD", cut_date=today, stock=4, reserved=0
+            )
+        )
+        db.commit()
+
+        # 1. Wrong stage -> NO_STOCK_FOR_STAGE with hint
+        r_stage = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="нежное",
+                color="розовый",
+                size=3,
+                budget=Decimal(1500),
+                desired_date=today,
+                stage="OPEN",
+            ),
+            db,
+            None,
+        )
+        assert r_stage["items"] == []
+        assert r_stage["status_reason"] == "NO_STOCK_FOR_STAGE"
+        assert r_stage["suggested_stage"] == "BUD"
+
+        # 2. Missing color -> NO_MATCHING_COLOR with available_colors
+        r_color = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="яркое",
+                color="красный",
+                size=3,
+                budget=Decimal(1500),
+                desired_date=today,
+                stage="BUD",
+            ),
+            db,
+            None,
+        )
+        assert r_color["items"] == []
+        assert r_color["status_reason"] == "NO_MATCHING_COLOR"
+        assert "Розовый" in r_color["available_colors"]
+
+        # 3. Packaging out of stock -> PACKAGING_OUT_OF_STOCK
+        r_pack = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="нежное",
+                color="розовый",
+                size=3,
+                budget=Decimal(1500),
+                packaging_id=mat_empty.id,
+                desired_date=today,
+                stage="BUD",
+            ),
+            db,
+            None,
+        )
+        assert r_pack["items"] == []
+        assert r_pack["status_reason"] == "PACKAGING_OUT_OF_STOCK"
+
+        # 4. Budget too low -> BUDGET_TOO_LOW with min_budget_required
+        r_budget = recommend(
+            RecommendationInput(
+                occasion="подарок",
+                mood="нежное",
+                color="розовый",
+                size=3,
+                budget=Decimal(100),
+                desired_date=today,
+                stage="BUD",
+            ),
+            db,
+            None,
+        )
+        assert r_budget["items"] == []
+        assert r_budget["status_reason"] == "BUDGET_TOO_LOW"
+        assert Decimal(r_budget["min_budget_required"]) == Decimal("300.00")
