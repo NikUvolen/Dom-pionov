@@ -164,12 +164,20 @@ def test_cash_report_does_not_treat_prepayment_as_sales():
 def test_season_plan_and_material_movements():
     from datetime import UTC, datetime
 
-    from sqlalchemy import create_engine
+    from sqlalchemy import create_engine, null
     from sqlalchemy.orm import Session
 
     from backend.app.db import Base
     from backend.app.extensions.reports import build_report
-    from backend.app.models import Customer, Material, Movement, Order, SeasonPlan, User
+    from backend.app.models import (
+        Customer,
+        Material,
+        Movement,
+        Order,
+        SeasonPlan,
+        SeasonPlanVersion,
+        User,
+    )
 
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
@@ -192,10 +200,27 @@ def test_season_plan_and_material_movements():
             reserved=Decimal(0),
             active=True,
         )
-        db.add_all(
-            [u, c, m, SeasonPlan(year=2026, bush_count=40, per_bush=Decimal(5000))]
+        plan = SeasonPlan(
+            year=2026,
+            bush_count=99,
+            per_bush=Decimal(9),
+            status="DRAFT",
+            approved_at=null(),
         )
+        db.add_all([u, c, m, plan])
         db.flush()
+        for version, total in ((1, 180000), (2, 200000)):
+            db.add(
+                SeasonPlanVersion(
+                    plan_id=plan.id,
+                    version=version,
+                    year=2026,
+                    bush_count=40,
+                    per_bush=Decimal(5000),
+                    planned_revenue=Decimal(total),
+                    approved_at=datetime(2026, 5, 1, tzinfo=UTC),
+                )
+            )
         db.add(
             Order(
                 customer_id=c.id,
@@ -238,6 +263,16 @@ def test_season_plan_and_material_movements():
         db.commit()
         r = build_report(db, start=date(2026, 6, 1), end=date(2026, 6, 30))
         assert Decimal(r["summary"]["plan"]) == Decimal(200000)
+        previous = build_report(
+            db,
+            start=date(2026, 6, 1),
+            end=date(2026, 6, 30),
+            view="plan",
+            plan_id=plan.id,
+            version=1,
+        )
+        assert Decimal(previous["summary"]["plan"]) == Decimal(180000)
+        assert previous["plan"][0]["version"] == 1
         assert Decimal(r["summary"]["plan_actual"]) == Decimal(150000)
         assert Decimal(r["summary"]["plan_percent"]) == Decimal(75)
         assert Decimal(r["summary"]["plan_deviation"]) == Decimal(-50000)

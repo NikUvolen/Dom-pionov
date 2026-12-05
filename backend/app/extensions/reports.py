@@ -43,6 +43,8 @@ def build_report(
     variety_id=None,
     kind=None,
     plot_id=None,
+    plan_id=None,
+    version=None,
 ):
     """Aggregate persisted rows; unsupported attribution is returned as unknown."""
     from collections import defaultdict
@@ -61,13 +63,13 @@ def build_report(
         OrderItem,
         Payment,
         SalesReturn,
-        SeasonPlan,
+        SeasonPlanVersion,
         Variety,
     )
 
     if (
         basis not in {"completed", "created", "paid"}
-        or view not in {"sales", "orders", "payments"}
+        or view not in {"sales", "orders", "payments", "plan"}
         or group_by not in {"day", "week", "month"}
     ):
         raise ValueError("Некорректный фильтр отчёта")
@@ -87,8 +89,12 @@ def build_report(
         "kind": kind,
         "plot_id": plot_id,
     }
+    if (plan_id is None) != (version is None):
+        raise ValueError("Укажите план и версию")
+    if plan_id is not None:
+        filters.update(plan_id=plan_id, version=version)
     stmt = select(Order)
-    if view == "sales":
+    if view in {"sales", "plan"}:
         stmt = stmt.where(Order.status == "COMPLETED")
     if channel:
         stmt = stmt.where(Order.channel == channel)
@@ -483,20 +489,30 @@ def build_report(
         customer["revenue"] = str(customer["revenue"])
     for point in series.values():
         point["revenue"] = str(point["revenue"])
-    plan_obj = (
-        db.scalar(select(SeasonPlan).where(SeasonPlan.year == end.year))
-        if start.year == end.year
-        else None
-    )
-    plan_total = plan_obj.per_bush * plan_obj.bush_count if plan_obj else None
+    plan_obj = None
+    if plan_id is not None:
+        plan_obj = db.get(SeasonPlanVersion, (plan_id, version))
+        if plan_obj is None:
+            raise ValueError("Версия плана не найдена")
+    elif start.year == end.year:
+        plan_obj = db.scalar(
+            select(SeasonPlanVersion)
+            .where(SeasonPlanVersion.year == end.year)
+            .order_by(SeasonPlanVersion.version.desc())
+            .limit(1)
+        )
+    plan_total = plan_obj.planned_revenue if plan_obj else None
     season_actual = None
     if plan_obj:
-        year_start, _ = utc_interval(date(end.year, 1, 1), date(end.year, 1, 1))
+        season_start = plan_obj.start_date or date(plan_obj.year, 1, 1)
+        season_end = min(end, plan_obj.end_date or date(plan_obj.year, 12, 31))
+        year_start, _ = utc_interval(season_start, season_start)
+        _, season_upper = utc_interval(season_end, season_end)
         season_orders = db.scalars(
             select(Order).where(
                 Order.status == "COMPLETED",
                 Order.completed_at >= year_start,
-                Order.completed_at < upper,
+                Order.completed_at < season_upper,
             )
         ).all()
         season_actual = sum(
@@ -508,7 +524,7 @@ def build_report(
                 for r in db.scalars(
                     select(SalesReturn).where(
                         SalesReturn.order_id.in_([o.id for o in season_orders]),
-                        SalesReturn.created_at < upper,
+                        SalesReturn.created_at < season_upper,
                     )
                 )
             ),
@@ -690,7 +706,7 @@ def build_report(
         else "Выручка товаров включает оформление, но не стоимость такси.",
         "summary": {
             "revenue": str(revenue.quantize(Decimal(".01")))
-            if view == "sales"
+            if view in {"sales", "plan"}
             else None,
             "order_sum": str(revenue.quantize(Decimal(".01")))
             if view == "orders"
@@ -698,7 +714,7 @@ def build_report(
             "stems": stems if view != "payments" else None,
             "orders": len(selected) if view != "payments" else None,
             "average_order": str(average_order(revenue, len(selected)))
-            if selected and view == "sales"
+            if selected and view in {"sales", "plan"}
             else None,
             "plan": str(plan_total) if plan_total is not None else None,
             "plan_actual": str(season_actual) if season_actual is not None else None,
@@ -723,6 +739,7 @@ def build_report(
         "plan": [
             {
                 "year": plan_obj.year,
+                "version": plan_obj.version,
                 "bush_count": plan_obj.bush_count,
                 "per_bush": str(plan_obj.per_bush),
                 "total": str(plan_total),

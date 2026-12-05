@@ -869,9 +869,9 @@ from .models import SeasonPlan, SeasonPlanVersion
 from .schemas import SeasonPlanInput
 
 
-def _legacy_season_plan(row: SeasonPlan):
+def _legacy_season_plan(row: SeasonPlan | SeasonPlanVersion):
     return {
-        "id": row.id,
+        "id": row.plan_id if isinstance(row, SeasonPlanVersion) else row.id,
         "year": row.year,
         "bush_count": row.bush_count,
         "per_bush": row.per_bush,
@@ -880,9 +880,27 @@ def _legacy_season_plan(row: SeasonPlan):
 
 
 def season_plans(db: Session):
+    from sqlalchemy import func
+
+    latest = (
+        select(
+            SeasonPlanVersion.plan_id,
+            func.max(SeasonPlanVersion.version).label("version"),
+        )
+        .group_by(SeasonPlanVersion.plan_id)
+        .subquery()
+    )
     return [
         _legacy_season_plan(row)
-        for row in db.scalars(select(SeasonPlan).order_by(SeasonPlan.year.desc())).all()
+        for row in db.scalars(
+            select(SeasonPlanVersion)
+            .join(
+                latest,
+                (latest.c.plan_id == SeasonPlanVersion.plan_id)
+                & (latest.c.version == SeasonPlanVersion.version),
+            )
+            .order_by(SeasonPlanVersion.year.desc())
+        )
     ]
 
 

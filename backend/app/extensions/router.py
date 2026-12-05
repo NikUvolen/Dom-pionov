@@ -22,7 +22,7 @@ def report_data(
     start: date,
     end: date,
     basis: Literal["completed", "created", "paid"] = "completed",
-    view: Literal["sales", "orders", "payments"] = "sales",
+    view: Literal["sales", "orders", "payments", "plan"] = "sales",
     group_by: Literal["day", "week", "month"] = "day",
     channel: str | None = None,
     status: str | None = None,
@@ -30,6 +30,8 @@ def report_data(
     variety_id: int | None = None,
     kind: str | None = None,
     plot_id: int | None = None,
+    plan_id: int | None = None,
+    version: int | None = None,
     db: Session = Depends(get_db),
 ) -> dict:
     try:
@@ -46,6 +48,8 @@ def report_data(
             variety_id=variety_id,
             kind=kind,
             plot_id=plot_id,
+            plan_id=plan_id,
+            version=version,
         )
         db.commit()  # Release the read transaction before serializing or rendering.
         return payload

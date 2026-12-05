@@ -46,3 +46,7 @@ app.include_router(recommendations_router, prefix="/api/v1")
 from .notification_preferences import router as notification_preferences_router
 
 app.include_router(notification_preferences_router, prefix="/api/v1")
+
+from .planning import router as planning_router
+
+app.include_router(planning_router, prefix="/api/v1")
