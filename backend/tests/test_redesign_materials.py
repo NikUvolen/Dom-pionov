@@ -43,6 +43,16 @@ def test_material_references_receipts_and_history():
             actor,
         )
         assert received["available"] == 3
+        from backend.app.catalog import materials
+
+        catalog_row = next(row for row in materials(db) if row["id"] == material["id"])
+        assert catalog_row["color_ref"] == {
+            "id": color.id,
+            "name": "Розовый",
+            "hex_code": "#FFAAAA",
+        }
+        assert catalog_row["kind_code"] == "RIBBON"
+        assert catalog_row["available"] == 3
         history = admin_service.material_movements(
             db, material["id"], None, None, 10, 0
         )

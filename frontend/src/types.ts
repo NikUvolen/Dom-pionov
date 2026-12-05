@@ -28,7 +28,7 @@ export interface Variety {
 }
 export interface Flower { variety_id:number; stage:'BUD'|'OPEN'; quantity:number }
 export interface Bouquet { kind:'STEMS'|'READY'|'CUSTOM'; source:'CATALOG'|'QUIZ'|'CONSTRUCTOR'|'MANUAL'; flowers:Flower[]; template_id?:number; packaging_id?:number; ribbon_id?:number; recommendation_id?:number }
-export interface Material { id:number; name:string; kind:string; color:string; unit:string; sale_price:string; available:string }
+export interface Material { id:number; name:string; kind:string; color:string; unit:string; sale_price:string; available:string; kind_code?:string|null; color_ref?:{id:number; name:string; hex_code:string}|null }
 export interface User { id:number; phone:string; name:string; role:'BUYER'|'SELLER'; phone_verified:boolean }
 export interface Order { id:number; number:string; status:string; resource_status:string; total:string; goods_total:string; prepayment_required:string; paid_total:string; balance_due:string; desired_date:string; created_at:string; items:Bouquet[] }
 export interface Checkout { items:Bouquet[]; fulfillment:'PICKUP'|'TAXI'; desired_date:string; recipient_name?:string; recipient_phone?:string; address?:string; comment?:string; recommendation_id?:number }

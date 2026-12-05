@@ -26,6 +26,8 @@ const fallbackFlowers = computed(() => {
   return result;
 });
 let resetViewHandler: (() => void) | null = null;
+let updateDecoration: (() => void) | null = null;
+let renderRevision = 0;
 
 function resetView() {
   resetViewHandler?.();
@@ -34,12 +36,11 @@ function resetView() {
 async function render() {
   const el = canvas.value;
   if (!el) return;
+  const revision = ++renderRevision;
   const snapshot = JSON.parse(
     JSON.stringify({
       flowers: props.flowers,
       varieties: props.varieties,
-      packaging: props.packaging,
-      ribbon: props.ribbon,
     }),
   );
 
@@ -50,6 +51,7 @@ async function render() {
         import('three/examples/jsm/controls/OrbitControls.js'),
         import('../bouquet-scene'),
       ]);
+      if (revision !== renderRevision) return;
 
       const token = (name: string) =>
         getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -75,6 +77,7 @@ async function render() {
       const materials: {dispose: () => void}[] = [];
       onDispose(() => {
         resetViewHandler = null;
+        updateDecoration = null;
         canReset.value = false;
         geometries.forEach((g) => g.dispose());
         materials.forEach((m) => m.dispose());
@@ -90,10 +93,10 @@ async function render() {
       };
 
       const draw = () => renderer.render(scene, camera);
-      const {cameraDistance, targetY} = renderBouquetScene(
+      const {cameraDistance, targetY, updateDecoration: updateSceneDecoration} = renderBouquetScene(
         THREE,
         scene,
-        snapshot,
+        {...snapshot, packaging: props.packaging, ribbon: props.ribbon},
         {
           light: token('--scene-light'),
           ground: token('--scene-ground'),
@@ -103,8 +106,7 @@ async function render() {
           red: token('--scene-red'),
           coral: token('--scene-coral'),
           wrap: token('--scene-wrap'),
-          ribbonWhite: token('--scene-ribbon-white'),
-          ribbonPink: token('--scene-ribbon-pink'),
+          ribbon: token('--scene-ribbon'),
         },
         track,
         registerGeo,
@@ -120,6 +122,10 @@ async function render() {
 
       controls.addEventListener('change', draw);
       resetViewHandler = applyDefaultCamera;
+      updateDecoration = () => {
+        updateSceneDecoration(props.packaging, props.ribbon);
+        draw();
+      };
       canReset.value = snapshot.flowers.some((f: Flower) => f.quantity > 0);
       applyDefaultCamera();
       draw();
@@ -130,8 +136,12 @@ async function render() {
 }
 
 onMounted(render);
-watch(() => [props.flowers, props.varieties, props.packaging, props.ribbon], render, {deep: true});
-onUnmounted(() => lifecycle.stop());
+watch(() => [props.flowers, props.varieties], render, {deep: true});
+watch(() => [props.packaging, props.ribbon], () => updateDecoration?.(), {deep: true});
+onUnmounted(() => {
+  renderRevision++;
+  lifecycle.stop();
+});
 </script>
 
 <template>
@@ -150,6 +160,14 @@ onUnmounted(() => lifecycle.stop());
         {{ varieties.find((v) => v.id === flower.variety_id)?.name || 'Пион' }}:
         {{ flower.quantity }} шт.
       </p>
+      <p v-if="packaging">
+        Упаковка: {{ packaging.name }}
+        <span v-if="packaging.color_ref" class="material-swatch" :style="{backgroundColor: packaging.color_ref.hex_code}" aria-hidden="true"></span>
+      </p>
+      <p v-if="ribbon">
+        Лента: {{ ribbon.name }}
+        <span v-if="ribbon.color_ref" class="material-swatch" :style="{backgroundColor: ribbon.color_ref.hex_code}" aria-hidden="true"></span>
+      </p>
     </div>
     <p>Предварительный вид. Цвет и раскрытие могут отличаться.</p>
     <p v-if="!fallback && canReset">
@@ -163,4 +181,5 @@ onUnmounted(() => lifecycle.stop());
 
 <style scoped>
 .fallback-flower { width: 52px; height: 52px; object-fit: contain; }
+.material-swatch { display: inline-block; width: .9em; height: .9em; border: 1px solid var(--rule); border-radius: 50%; vertical-align: middle; }
 </style>

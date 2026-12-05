@@ -10,9 +10,11 @@ from .db import get_db
 from .models import (
     BouquetTemplate,
     BouquetTemplateFlower,
+    Color,
     CutBatch,
     HarvestForecast,
     Material,
+    MaterialKind,
     Setting,
     Variety,
 )
@@ -135,12 +137,25 @@ def materials(db: Session = Depends(get_db)):
             "id": m.id,
             "name": m.name,
             "kind": m.kind,
+            "kind_code": kind.code if kind else m.kind,
             "color": m.color,
+            "color_ref": {
+                "id": color.id,
+                "name": color.name,
+                "hex_code": color.hex_code,
+            }
+            if color
+            else None,
             "unit": m.unit,
             "sale_price": m.sale_price,
             "available": m.stock - m.reserved,
         }
-        for m in db.scalars(select(Material).where(Material.active.is_(True))).all()
+        for m, kind, color in db.execute(
+            select(Material, MaterialKind, Color)
+            .outerjoin(MaterialKind, Material.kind_id == MaterialKind.id)
+            .outerjoin(Color, Material.color_id == Color.id)
+            .where(Material.active.is_(True))
+        ).all()
     ]
 
 

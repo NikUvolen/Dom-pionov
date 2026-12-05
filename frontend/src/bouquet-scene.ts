@@ -34,8 +34,7 @@ export interface SceneTokens {
   red: string;
   coral: string;
   wrap: string;
-  ribbonWhite: string;
-  ribbonPink: string;
+  ribbon: string;
 }
 
 const MAX_RENDERED_STEMS = 51;
@@ -343,7 +342,11 @@ export function renderBouquetScene(
   registerGeo: <T extends {dispose: () => void}>(g: T) => T,
   registerMat: <T extends {dispose: () => void}>(m: T) => T,
   onTextureReady: () => void = () => {},
-): {cameraDistance: number; targetY: number} {
+): {
+  cameraDistance: number;
+  targetY: number;
+  updateDecoration: (packaging?: Material, ribbon?: Material) => void;
+} {
   const warmGround = new THREE.Color(tokens.white).lerp(new THREE.Color(tokens.ground), 0.2);
   scene.add(new THREE.HemisphereLight(tokens.light, warmGround, 1.3));
   scene.add(new THREE.AmbientLight(tokens.light, 0.38));
@@ -359,7 +362,7 @@ export function renderBouquetScene(
 
   const {plans, domeRadius, waistRadius} = planBouquetStems(THREE, input.flowers);
   if (!plans.length) {
-    return {cameraDistance: 3.9, targetY: 1.35};
+    return {cameraDistance: 3.9, targetY: 1.35, updateDecoration: () => {}};
   }
 
   const stemMat = registerMat(
@@ -442,69 +445,53 @@ export function renderBouquetScene(
 
   // Optional wrapping paper / film cradling the flower dome and cinched at waist.
   const wrapWaistR = Math.max(waistRadius + 0.04, 0.13);
-  if (input.packaging) {
-    const isFilm = input.packaging.kind === 'FILM';
-    const wrapMat = registerMat(
-      new THREE.MeshStandardMaterial({
-        color: tokens.wrap,
-        roughness: isFilm ? 0.34 : 0.88,
-        metalness: isFilm ? 0.05 : 0.0,
-        transparent: isFilm,
-        opacity: isFilm ? 0.72 : 1.0,
-        side: THREE.DoubleSide,
-      }),
+  const wrapGroup = new THREE.Group();
+  scene.add(wrapGroup);
+  const wrapMat = registerMat(new THREE.MeshStandardMaterial({side: THREE.DoubleSide}));
+  const sheetCount = 8;
+  const baseTopR = Math.max(domeRadius + 0.22, 0.42);
+  for (let i = 0; i < sheetCount; i++) {
+    const a = (i / sheetCount) * Math.PI * 2 + 0.2;
+    const layerOffset = (i % 2) * 0.026;
+    // Slightly higher collar in the back so front flowers peek naturally over the rim.
+    const backLift = Math.cos(a) < 0 ? 0.16 : 0.02;
+    const sheetGeo = registerGeo(
+      buildWrapSheetGeometry(
+        THREE,
+        a,
+        1.05,
+        wrapWaistR + layerOffset,
+        baseTopR + layerOffset * 1.3,
+        1.92 + backLift + (i % 2) * 0.06,
+        wrapWaistR * 1.45 + layerOffset,
+      ),
     );
-
-    const sheetCount = 8;
-    const baseTopR = Math.max(domeRadius + 0.22, 0.42);
-    for (let i = 0; i < sheetCount; i++) {
-      const a = (i / sheetCount) * Math.PI * 2 + 0.2;
-      const layerOffset = (i % 2) * 0.026;
-      // Slightly higher collar in the back so front flowers peek naturally over the rim.
-      const backLift = Math.cos(a) < 0 ? 0.16 : 0.02;
-      const sheetGeo = registerGeo(
-        buildWrapSheetGeometry(
-          THREE,
-          a,
-          1.05,
-          wrapWaistR + layerOffset,
-          baseTopR + layerOffset * 1.3,
-          1.92 + backLift + (i % 2) * 0.06,
-          wrapWaistR * 1.45 + layerOffset,
-        ),
-      );
-      scene.add(new THREE.Mesh(sheetGeo, wrapMat));
-    }
+    wrapGroup.add(new THREE.Mesh(sheetGeo, wrapMat));
   }
 
   // Optional 3D satin ribbon collar, knot, bow loops, and flowing tails.
-  if (input.ribbon) {
-    const ribbonColor = String(input.ribbon.color || '').toLowerCase().includes('бел')
-      ? tokens.ribbonWhite
-      : tokens.ribbonPink;
-    const satinMat = registerMat(
-      new THREE.MeshStandardMaterial({
-        color: ribbonColor,
-        roughness: 0.32,
-        metalness: 0.06,
-        side: THREE.DoubleSide,
-      }),
-    );
+  const satinMat = registerMat(new THREE.MeshStandardMaterial({
+    roughness: 0.32,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  }));
 
-    const tieRadius = input.packaging ? wrapWaistR + 0.032 : waistRadius + 0.018;
+  const buildRibbon = (tieRadius: number) => {
+    const group = new THREE.Group();
+    scene.add(group);
 
     const bandGeo = registerGeo(
       new THREE.CylinderGeometry(tieRadius + 0.004, tieRadius, 0.085, 22, 1, true),
     );
     const bandMesh = new THREE.Mesh(bandGeo, satinMat);
     bandMesh.position.set(0, WAIST_Y, 0);
-    scene.add(bandMesh);
+    group.add(bandMesh);
 
     const knotGeo = registerGeo(new THREE.SphereGeometry(0.048, 10, 8));
     const knotMesh = new THREE.Mesh(knotGeo, satinMat);
     knotMesh.position.set(0, WAIST_Y, tieRadius + 0.016);
     knotMesh.scale.set(1.18, 0.9, 0.86);
-    scene.add(knotMesh);
+    group.add(knotMesh);
 
     for (const side of [-1, 1]) {
       const loopCurve = new THREE.CatmullRomCurve3([
@@ -516,7 +503,7 @@ export function renderBouquetScene(
         new THREE.Vector3(side * 0.02, WAIST_Y - 0.01, tieRadius + 0.015),
       ]);
       const loopGeo = registerGeo(buildRibbonStripGeometry(THREE, loopCurve, 0.052, 16));
-      scene.add(new THREE.Mesh(loopGeo, satinMat));
+      group.add(new THREE.Mesh(loopGeo, satinMat));
 
       const tailCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(side * 0.025, WAIST_Y - 0.015, tieRadius + 0.024),
@@ -525,10 +512,39 @@ export function renderBouquetScene(
         new THREE.Vector3(side * 0.16, WAIST_Y - 0.37, tieRadius + 0.035),
       ]);
       const tailGeo = registerGeo(buildRibbonStripGeometry(THREE, tailCurve, 0.042, 10));
-      scene.add(new THREE.Mesh(tailGeo, satinMat));
+      group.add(new THREE.Mesh(tailGeo, satinMat));
     }
+    return group;
+  };
+
+  const bareRibbon = buildRibbon(waistRadius + 0.018);
+  const wrappedRibbon = buildRibbon(wrapWaistR + 0.032);
+  const selectedColor = (material: Material | undefined, neutral: string) => {
+    const hex = material?.color_ref?.hex_code;
+    return hex && /^#[0-9a-f]{6}$/i.test(hex) ? hex : neutral;
+  };
+
+  function updateDecoration(packaging?: Material, ribbon?: Material) {
+    wrapGroup.visible = Boolean(packaging);
+    bareRibbon.visible = Boolean(ribbon && !packaging);
+    wrappedRibbon.visible = Boolean(ribbon && packaging);
+
+    const isFilm = (packaging?.kind_code ?? packaging?.kind) === 'FILM';
+    wrapMat.color.set(selectedColor(packaging, tokens.wrap));
+    wrapMat.roughness = isFilm ? 0.24 : 0.88;
+    wrapMat.metalness = isFilm ? 0.05 : 0;
+    wrapMat.opacity = isFilm ? 0.44 : 1;
+    wrapMat.depthWrite = !isFilm;
+    if (wrapMat.transparent !== isFilm) {
+      wrapMat.transparent = isFilm;
+      wrapMat.needsUpdate = true;
+    }
+
+    satinMat.color.set(selectedColor(ribbon, tokens.ribbon));
   }
 
+  updateDecoration(input.packaging, input.ribbon);
+
   const cameraDistance = plans.length <= 3 ? 3.55 : 3.7 + domeRadius * 1.15;
-  return {cameraDistance, targetY: 1.4};
+  return {cameraDistance, targetY: 1.4, updateDecoration};
 }

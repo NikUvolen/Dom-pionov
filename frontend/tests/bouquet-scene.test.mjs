@@ -13,8 +13,7 @@ const tokens = {
   red: '#a74354',
   coral: '#e99b86',
   wrap: '#e8d2c8',
-  ribbonWhite: '#f7f1eb',
-  ribbonPink: '#d59ca9',
+  ribbon: '#f7f1eb',
 };
 
 const profiles = JSON.parse(
@@ -57,8 +56,58 @@ test('пустой букет возвращает камеру по умолч�
     h.registerGeo,
     h.registerMat,
   );
-  assert.deepEqual(res, {cameraDistance: 3.9, targetY: 1.35});
+  assert.equal(res.cameraDistance, 3.9);
+  assert.equal(res.targetY, 1.35);
   assert.equal(h.tracked.length, 0);
+  h.disposeAll();
+});
+
+test('выбор оформления меняет цвет бумаги, плёнки и всей ленты на существующих мешах', () => {
+  const h = createSceneHarness();
+  const material = (kind, hex_code) => ({
+    id: 1, name: 'Произвольное название', kind, kind_code: kind,
+    color: 'Белый', color_ref: {id: 1, name: 'Произвольный цвет', hex_code},
+    unit: 'м', sale_price: '80', available: '10',
+  });
+  const paper = material('PAPER', '#57A982');
+  const ribbon = material('RIBBON', '#8654BD');
+  const preview = renderBouquetScene(
+    THREE, h.scene,
+    {flowers: [{variety_id: 1, stage: 'OPEN', quantity: 1}], varieties: [], packaging: paper, ribbon},
+    tokens, h.track, h.registerGeo, h.registerMat,
+  );
+  const meshesOfColor = (hex) => {
+    const meshes = [];
+    h.scene.traverseVisible((node) => {
+      if (node.isMesh && node.material.color.getHexString() === hex) meshes.push(node);
+    });
+    return meshes;
+  };
+  const sheets = meshesOfColor('57a982');
+  const tie = meshesOfColor('8654bd');
+  assert.equal(sheets.length, 8);
+  assert.equal(tie.length, 6, 'лента, узел, петли и концы должны иметь одинаковый цвет');
+  assert.equal(sheets[0].material.transparent, false);
+  const matte = sheets[0].material.roughness;
+  const geometries = h.geos.length;
+  const stemsAndLights = [...h.scene.children];
+
+  preview.updateDecoration(material('FILM', '#368BAB'), material('RIBBON', '#B28521'));
+  assert.deepEqual(meshesOfColor('368bab'), sheets);
+  assert.deepEqual(meshesOfColor('b28521'), tie);
+  assert.equal(sheets[0].material.transparent, true);
+  assert.ok(sheets[0].material.opacity < 1);
+  assert.ok(sheets[0].material.roughness < matte);
+  assert.equal(h.geos.length, geometries);
+  assert.deepEqual(h.scene.children, stemsAndLights);
+
+  preview.updateDecoration(undefined, undefined);
+  assert.equal(meshesOfColor('368bab').length, 0);
+  assert.equal(meshesOfColor('b28521').length, 0);
+  preview.updateDecoration(paper, ribbon);
+  assert.deepEqual(meshesOfColor('57a982'), sheets);
+  assert.deepEqual(meshesOfColor('8654bd'), tie);
+  assert.equal(sheets[0].material.transparent, false);
   h.disposeAll();
 });
 

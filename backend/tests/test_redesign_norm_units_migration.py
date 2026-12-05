@@ -57,3 +57,42 @@ def test_active_migration_preserves_existing_rows(redesign_migration_db):
             conn.scalar(text("SELECT active FROM material_norms WHERE kind = 'OTHER'"))
             is True
         )
+
+
+def test_standard_meter_norms_only_when_legacy_untouched(redesign_migration_db):
+    config, engine = redesign_migration_db
+    command.upgrade(config, "d2a100000006")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE material_norms SET quantity=7 WHERE kind='PAPER' AND min_stems=1"
+            )
+        )
+        conn.execute(
+            text("""INSERT INTO material_norms (kind, kind_id, unit_id, min_stems, max_stems, quantity, increment_per_ten, active)
+            SELECT 'FILM', k.id, u.id, 1, NULL, 4, 0, false FROM material_kinds k, measurement_units u WHERE k.code='FILM' AND u.code='M'""")
+        )
+    command.upgrade(config, "d2a100000007")
+    with Session(engine) as db:
+        meter = db.scalar(text("SELECT id FROM measurement_units WHERE code='M'"))
+        assert resolve_material_quantity(db, "RIBBON", 5, meter, False) == Decimal(
+            "0.7"
+        )
+        assert (
+            db.scalar(
+                text(
+                    "SELECT count(*) FROM material_norms WHERE kind='PAPER' AND unit_id IS NOT NULL"
+                )
+            )
+            == 0
+        )
+        assert (
+            db.scalar(
+                text(
+                    "SELECT count(*) FROM material_norms WHERE kind='FILM' AND unit_id IS NOT NULL"
+                )
+            )
+            == 1
+        )
+        with pytest.raises(HTTPException):
+            resolve_material_quantity(db, "FILM", 5, meter, False)

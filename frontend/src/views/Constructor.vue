@@ -11,6 +11,14 @@ import BouquetPreview from '../components/BouquetPreview.vue';
 import FlowerPortrait from '../components/FlowerPortrait.vue';
 
 const varieties=ref<Variety[]>([]),materials=ref<Material[]>([]),flowers=ref<Flower[]>([]),packaging=ref<number|undefined>(),ribbon=ref<number|undefined>(),error=ref(''),loading=ref(true),added=ref(false),draftSaved=ref(false),category=ref(''),onlyFavorites=ref(false);
+const packagingOptions = computed(() => materials.value.filter(m => ['FILM', 'PAPER'].includes(m.kind_code ?? m.kind)));
+const ribbonOptions = computed(() => materials.value.filter(m => (m.kind_code ?? m.kind) === 'RIBBON'));
+const selectedPackaging = computed(() => packagingOptions.value.find(m => m.id === packaging.value));
+const selectedRibbon = computed(() => ribbonOptions.value.find(m => m.id === ribbon.value));
+const unavailableDecoration = computed(() =>
+ (packaging.value !== undefined && !(Number(selectedPackaging.value?.available) > 0)) ||
+ (ribbon.value !== undefined && !(Number(selectedRibbon.value?.available) > 0)),
+);
 const cart=useCart();
 const favorites=useFavorites();
 const storage=safeStorage(typeof window==='undefined'?undefined:window);
@@ -29,7 +37,7 @@ watch([flowers,packaging,ribbon],()=>{
 },{deep:true,flush:'sync'});
 function addFlower(){const variety=groupedVarieties.value[0];if(variety)flowers.value.push({variety_id:variety.id,stage:'BUD',quantity:1});}
 function resetDraft(){flowers.value=[];packaging.value=undefined;ribbon.value=undefined;if(storage)clearDraft(storage);draftSaved.value=false;added.value=false;}
-function add(){if(!validateBouquet(flowers.value)){error.value='Укажите положительное целое количество стеблей.';return;}error.value='';cart.add({kind:'CUSTOM',source:'CONSTRUCTOR',flowers:flowers.value,packaging_id:packaging.value,ribbon_id:ribbon.value});added.value=true;}
+function add(){if(unavailableDecoration.value)return;if(!validateBouquet(flowers.value)){error.value='Укажите положительное целое количество стеблей.';return;}error.value='';cart.add({kind:'CUSTOM',source:'CONSTRUCTOR',flowers:flowers.value,packaging_id:packaging.value,ribbon_id:ribbon.value});added.value=true;}
 </script>
 <template>
 <div class="wrap section">
@@ -51,9 +59,35 @@ function add(){if(!validateBouquet(flowers.value)){error.value='Укажите �
     <label>Стеблей<input v-model.number="flower.quantity" type="number" min="1" required></label><button class="link-button" @click="flowers.splice(i,1)">Удалить</button>
    </div>
    <button class="button secondary" :disabled="!groupedVarieties.length" @click="addFlower">Добавить сорт</button>
-   <div class="form-stack space"><label>Упаковка<select v-model="packaging"><option :value="undefined">Без упаковки</option><option v-for="m in materials.filter(m=>['FILM','PAPER'].includes(m.kind))" :key="m.id" :value="m.id">{{m.name}}</option></select></label><label>Лента<select v-model="ribbon"><option :value="undefined">Без ленты</option><option v-for="m in materials.filter(m=>m.kind==='RIBBON')" :key="m.id" :value="m.id">{{m.name}}</option></select></label><button class="button" :disabled="!flowers.length" @click="add">Добавить в корзину</button><p v-if="added" role="status">Букет добавлен. <RouterLink to="/cart">Перейти в корзину</RouterLink></p><p v-if="draftSaved" role="status">Черновик сохранён на этом устройстве.</p><button v-if="flowers.length || draftSaved" type="button" class="link-button" @click="resetDraft">Очистить черновик</button></div>
+   <div class="form-stack space">
+    <label>
+     <span>Упаковка <span v-if="selectedPackaging?.color_ref" class="material-swatch" :style="{backgroundColor: selectedPackaging.color_ref.hex_code}" aria-hidden="true"></span></span>
+     <select v-model="packaging">
+      <option :value="undefined">Без упаковки</option>
+      <option v-if="packaging && !selectedPackaging" :value="packaging" disabled>Упаковка недоступна</option>
+      <option v-for="m in packagingOptions" :key="m.id" :value="m.id" :disabled="Number(m.available) <= 0">
+       {{ m.name }}{{ Number(m.available) <= 0 ? ' — нет в наличии' : '' }}
+      </option>
+     </select>
+    </label>
+    <label>
+     <span>Лента <span v-if="selectedRibbon?.color_ref" class="material-swatch" :style="{backgroundColor: selectedRibbon.color_ref.hex_code}" aria-hidden="true"></span></span>
+     <select v-model="ribbon">
+      <option :value="undefined">Без ленты</option>
+      <option v-if="ribbon && !selectedRibbon" :value="ribbon" disabled>Лента недоступна</option>
+      <option v-for="m in ribbonOptions" :key="m.id" :value="m.id" :disabled="Number(m.available) <= 0">
+       {{ m.name }}{{ Number(m.available) <= 0 ? ' — нет в наличии' : '' }}
+      </option>
+     </select>
+    </label>
+    <p v-if="unavailableDecoration">Выберите доступное оформление.</p>
+    <button class="button" :disabled="!flowers.length || unavailableDecoration" @click="add">Добавить в корзину</button>
+    <p v-if="added" role="status">Букет добавлен. <RouterLink to="/cart">Перейти в корзину</RouterLink></p>
+    <p v-if="draftSaved" role="status">Черновик сохранён на этом устройстве.</p>
+    <button v-if="flowers.length || draftSaved" type="button" class="link-button" @click="resetDraft">Очистить черновик</button>
+   </div>
   </div>
-  <BouquetPreview :flowers="flowers" :varieties="varieties" :packaging="materials.find(m=>m.id===packaging)" :ribbon="materials.find(m=>m.id===ribbon)" />
+  <BouquetPreview :flowers="flowers" :varieties="varieties" :packaging="selectedPackaging" :ribbon="selectedRibbon" />
  </div>
 </div>
 </template>
@@ -63,4 +97,5 @@ function add(){if(!validateBouquet(flowers.value)){error.value='Укажите �
 .builder-row { grid-template-columns: 4.5rem minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
 @media (max-width: 600px) { .builder-row { grid-template-columns: 1fr 1fr; } }
 .builder-flower-portrait { width: 4.5rem; height: 4.5rem; flex: none; }
+.material-swatch { display: inline-block; width: .9em; height: .9em; border: 1px solid var(--rule); border-radius: 50%; vertical-align: middle; }
 </style>
