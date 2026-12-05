@@ -26,7 +26,7 @@ async function save(){
  <label>Международное название<input v-model="data.originalName"></label>
  <label>Цвет<select v-model="data.color" required><option v-if="data.color && !colors.some(c=>c.name===data.color)" :value="data.color">{{data.color}}</option><option v-for="color in colors" :key="color.id" :value="color.name">{{color.name}}</option></select></label>
  <label>Цена, ₽<input v-model="data.price" type="number" min="0" step="0.01" required></label>
- <label>Описание<input v-model="data.description"></label>
+ <label>Описание<textarea v-model="data.description" rows="4"></textarea></label>
  <label>Ссылка на фото<input v-model="data.photo_url" type="url"></label>
  <label class="check"><input v-model="data.active" type="checkbox"> Активен</label>
  <template v-if="data.visualProfile">

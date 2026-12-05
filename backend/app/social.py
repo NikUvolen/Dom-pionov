@@ -14,7 +14,12 @@ router = APIRouter()
 @router.get("/favorites")
 def favorites(db: Session = Depends(get_db), user: User = Depends(current_user)):
     return list(
-        db.scalars(select(Favorite.variety_id).where(Favorite.user_id == user.id)).all()
+        db.scalars(
+            select(Favorite.variety_id)
+            .join(Variety, Favorite.variety_id == Variety.id)
+            .where(Favorite.user_id == user.id, Variety.active.is_(True))
+            .order_by(Favorite.variety_id)
+        ).all()
     )
 
 

@@ -1,17 +1,77 @@
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import BouquetTemplate, BouquetTemplateFlower, CutBatch, Material, Variety
+from .models import (
+    BouquetTemplate,
+    BouquetTemplateFlower,
+    CutBatch,
+    HarvestForecast,
+    Material,
+    Setting,
+    Variety,
+)
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
 
+def _stage_metrics(
+    db: Session,
+    variety_id: int,
+    stage: str,
+    desired_date: date | None,
+    today: date,
+    preorders_enabled: bool,
+) -> dict[str, int | str]:
+    if desired_date is not None and desired_date < today:
+        return {"stock": 0, "preorder": 0, "status": "UNAVAILABLE"}
+
+    stock_stmt = select(
+        func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
+    ).where(CutBatch.variety_id == variety_id, CutBatch.stage == stage)
+    if desired_date is not None:
+        stock_stmt = stock_stmt.where(CutBatch.cut_date <= desired_date)
+    stock = int(db.scalar(stock_stmt) or 0)
+
+    preorder = 0
+    if desired_date is not None and desired_date > today and preorders_enabled:
+        preorder = int(
+            db.scalar(
+                select(
+                    func.coalesce(
+                        func.sum(HarvestForecast.quantity - HarvestForecast.reserved),
+                        0,
+                    )
+                ).where(
+                    HarvestForecast.variety_id == variety_id,
+                    HarvestForecast.stage == stage,
+                    HarvestForecast.start_date <= desired_date,
+                    HarvestForecast.end_date >= desired_date,
+                )
+            )
+            or 0
+        )
+
+    if stock > 0:
+        status = "IN_STOCK"
+    elif preorder > 0:
+        status = "PREORDER"
+    else:
+        status = "UNAVAILABLE"
+    return {"stock": stock, "preorder": preorder, "status": status}
+
+
 @router.get("/varieties")
-def varieties(db: Session = Depends(get_db), q: str | None = None):
+def varieties(
+    db: Session = Depends(get_db),
+    q: str | None = None,
+    desired_date: date | None = None,
+):
     values = db.scalars(
         select(Variety).where(Variety.active.is_(True)).order_by(Variety.name)
     ).all()
@@ -23,35 +83,49 @@ def varieties(db: Session = Depends(get_db), q: str | None = None):
             if query in (v.name_ru or v.name).casefold()
             or query in (v.original_name or "").casefold()
         ]
-    return [
-        {
-            "id": v.id,
-            "name": v.name,
-            "nameRu": v.name_ru or v.name,
-            "originalName": v.original_name,
-            "visualProfileId": v.visual_profile_id,
-            "visualProfile": v.visual_profile,
-            "color": v.color,
-            "price": v.price,
-            "description": v.description,
-            "photo_url": v.photo_url,
-            "active": v.active,
-            "availability": {
-                stage: db.scalar(
-                    select(
-                        func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
-                    ).where(CutBatch.variety_id == v.id, CutBatch.stage == stage)
-                )
-                for stage in ("BUD", "OPEN")
-            },
-            "available": db.scalar(
-                select(
-                    func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
-                ).where(CutBatch.variety_id == v.id)
-            ),
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    settings = db.get(Setting, 1)
+    preorders_enabled = True if settings is None else bool(settings.preorders_enabled)
+    result = []
+    for v in values:
+        stage_availability = {
+            stage: _stage_metrics(
+                db, v.id, stage, desired_date, today, preorders_enabled
+            )
+            for stage in ("BUD", "OPEN")
         }
-        for v in values
-    ]
+        availability = {
+            stage: int(stage_availability[stage]["stock"]) for stage in ("BUD", "OPEN")
+        }
+        result.append(
+            {
+                "id": v.id,
+                "name": v.name,
+                "nameRu": v.name_ru or v.name,
+                "originalName": v.original_name,
+                "visualProfileId": v.visual_profile_id,
+                "visualProfile": v.visual_profile,
+                "color": v.color,
+                "price": v.price,
+                "description": v.description,
+                "photo_url": v.photo_url,
+                "active": v.active,
+                "shade": v.shade,
+                "flower_form": v.flower_form,
+                "fragrance_intensity": v.fragrance_intensity,
+                "fragrance_description": v.fragrance_description,
+                "bud_diameter_min_cm": v.bud_diameter_min_cm,
+                "bud_diameter_max_cm": v.bud_diameter_max_cm,
+                "bloom_diameter_min_cm": v.bloom_diameter_min_cm,
+                "bloom_diameter_max_cm": v.bloom_diameter_max_cm,
+                "stem_length_min_cm": v.stem_length_min_cm,
+                "stem_length_max_cm": v.stem_length_max_cm,
+                "availability": availability,
+                "stage_availability": stage_availability,
+                "available": availability["BUD"] + availability["OPEN"],
+            }
+        )
+    return result
 
 
 @router.get("/materials")

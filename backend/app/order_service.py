@@ -216,6 +216,67 @@ def calculate(
     }
 
 
+def verify_availability(db: Session, data: CheckoutInput, resolved: list) -> None:
+    """Validate desired_date, flower stocks/forecasts, and materials before quote."""
+    today = datetime.now(ZoneInfo("Asia/Irkutsk")).date()
+    if data.desired_date < today:
+        raise HTTPException(422, "Дата заказа уже прошла")
+    flower_needed: dict[tuple[int, str], int] = {}
+    material_needed: dict[int, Decimal] = {}
+    for _, entries, mats in resolved:
+        for f, variety in entries:
+            key = (variety.id, f.stage)
+            flower_needed[key] = flower_needed.get(key, 0) + f.quantity
+        for material, quantity in mats:
+            material_needed[material.id] = (
+                material_needed.get(material.id, Decimal(0)) + quantity
+            )
+    settings = db.get(Setting, 1)
+    preorders_enabled = not settings or settings.preorders_enabled
+    for (variety_id, stage), needed in flower_needed.items():
+        stock = int(
+            db.scalar(
+                select(
+                    func.coalesce(func.sum(CutBatch.stock - CutBatch.reserved), 0)
+                ).where(
+                    CutBatch.variety_id == variety_id,
+                    CutBatch.stage == stage,
+                    CutBatch.cut_date <= data.desired_date,
+                )
+            )
+            or 0
+        )
+        left = max(0, needed - stock)
+        if left and data.desired_date > today and preorders_enabled:
+            forecast = int(
+                db.scalar(
+                    select(
+                        func.coalesce(
+                            func.sum(
+                                HarvestForecast.quantity - HarvestForecast.reserved
+                            ),
+                            0,
+                        )
+                    ).where(
+                        HarvestForecast.variety_id == variety_id,
+                        HarvestForecast.stage == stage,
+                        HarvestForecast.start_date <= data.desired_date,
+                        HarvestForecast.end_date >= data.desired_date,
+                    )
+                )
+                or 0
+            )
+            left = max(0, left - forecast)
+        if left:
+            raise HTTPException(409, "Недостаточно доступных цветов")
+    for mat_id, needed_qty in material_needed.items():
+        mat = db.get(Material, mat_id)
+        if mat is None:
+            raise HTTPException(409, "Материал недоступен")
+        if mat.stock - mat.reserved < needed_qty:
+            raise HTTPException(409, "Недостаточно материалов")
+
+
 def create_order(
     db: Session,
     data: CheckoutInput,

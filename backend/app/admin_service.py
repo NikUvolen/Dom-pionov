@@ -31,18 +31,6 @@ from .schemas import (
 _NEW_FIELDS = {
     Material: {"kind_id", "color_id", "unit_id"},
     MaterialNorm: {"kind_id"},
-    Variety: {
-        "shade",
-        "flower_form",
-        "fragrance_intensity",
-        "fragrance_description",
-        "bud_diameter_min_cm",
-        "bud_diameter_max_cm",
-        "bloom_diameter_min_cm",
-        "bloom_diameter_max_cm",
-        "stem_length_min_cm",
-        "stem_length_max_cm",
-    },
 }
 
 
@@ -96,7 +84,22 @@ def add_variety(data: VarietyInput, db: Session):
 def change_variety(id: int, data: VarietyInput, db: Session):
     value = get_or_404(db, Variety, id)
     values = data.model_dump()
-    for key in ("name_ru", "original_name", "visual_profile_id", "visual_profile"):
+    for key in (
+        "name_ru",
+        "original_name",
+        "visual_profile_id",
+        "visual_profile",
+        "shade",
+        "flower_form",
+        "fragrance_intensity",
+        "fragrance_description",
+        "bud_diameter_min_cm",
+        "bud_diameter_max_cm",
+        "bloom_diameter_min_cm",
+        "bloom_diameter_max_cm",
+        "stem_length_min_cm",
+        "stem_length_max_cm",
+    ):
         if key not in data.model_fields_set:
             values.pop(key)
     validate_visual_pair(

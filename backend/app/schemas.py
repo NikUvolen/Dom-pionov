@@ -130,6 +130,28 @@ class VarietyInput(BaseModel):
         default=None, alias="visualProfileId", max_length=80
     )
     visual_profile: VisualProfile | None = Field(default=None, alias="visualProfile")
+    shade: str | None = Field(default=None, max_length=100)
+    flower_form: str | None = Field(default=None, max_length=100)
+    fragrance_intensity: str | None = Field(default=None, max_length=30)
+    fragrance_description: str | None = None
+    bud_diameter_min_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
+    bud_diameter_max_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
+    bloom_diameter_min_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
+    bloom_diameter_max_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
+    stem_length_min_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
+    stem_length_max_cm: Decimal | None = Field(
+        default=None, gt=0, le=9999.99, decimal_places=2
+    )
 
     @model_validator(mode="after")
     def profile_id_matches(self):
@@ -140,6 +162,15 @@ class VarietyInput(BaseModel):
             raise ValueError("Идентификатор профиля не совпадает с профилем")
         if self.visual_profile_id and self.visual_profile is None:
             raise ValueError("Для идентификатора необходим профиль")
+        for prefix in ("bud_diameter", "bloom_diameter", "stem_length"):
+            min_v = getattr(self, f"{prefix}_min_cm")
+            max_v = getattr(self, f"{prefix}_max_cm")
+            if (min_v is None) != (max_v is None):
+                raise ValueError("Укажите минимальное и максимальное значение")
+            if min_v is not None and max_v is not None and max_v < min_v:
+                raise ValueError(
+                    "Максимальное значение не может быть меньше минимального"
+                )
         return self
 
 

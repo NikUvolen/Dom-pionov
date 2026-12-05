@@ -1,15 +1,207 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import FlowerPortrait from '../components/FlowerPortrait.vue';
-import {matchesVariety,categoryLabel} from '../visual-ui.mjs';
+import { computed, onMounted, ref, watch } from 'vue';
+import VarietyCard from '../components/VarietyCard.vue';
+import { categoryLabel, localTodayIso, matchesVariety } from '../visual-ui.mjs';
 import { request } from '../api.mjs';
 import { useCart } from '../stores/cart';
-import type { Variety, Bouquet } from '../types';
-const varieties=ref<Variety[]>([]), bouquets=ref<({id:number;name:string;price:string;photo_url:string|null;description:string;items:Bouquet['flowers']})[]>([]), error=ref(''), loading=ref(true), search=ref(''), color=ref(''), available=ref(false), tab=ref<'flowers'|'bouquets'>('flowers'), category=ref('');
-const stages=ref<Record<number,'BUD'|'OPEN'>>({}),added=ref('');const cart=useCart();const favorites=ref<number[]>([]), favoriteError=ref('');async function toggleFavorite(id:number){favoriteError.value='';try{const exists=favorites.value.includes(id);await request(`/favorites/${id}`,{method:exists?'DELETE':'POST'});favorites.value=exists?favorites.value.filter(x=>x!==id):[...favorites.value,id];}catch(e){favoriteError.value=(e as Error).message;}}
-const filtered=computed(()=>varieties.value.filter(v=>matchesVariety(v,search.value) && (!category.value || v.visualProfile?.category===category.value) && (!color.value || v.color===color.value) && (!available.value || v.available>0)));
-const colors=computed(()=>[...new Set(varieties.value.map(v=>v.color).filter(Boolean))]);
-onMounted(async()=>{try{[varieties.value,bouquets.value]=await Promise.all([request('/catalog/varieties'),request('/catalog/bouquets')]);for(const v of varieties.value)stages.value[v.id]=(v.availability?.BUD??0)>0?'BUD':(v.availability?.OPEN??0)>0?'OPEN':'BUD';try{favorites.value=await request('/favorites');}catch{} }catch(e){error.value=(e as Error).message;}finally{loading.value=false;}});
-function add(v:Variety){cart.add({kind:'STEMS',source:'CATALOG',flowers:[{variety_id:v.id,stage:stages.value[v.id]||'BUD',quantity:1}]});added.value=`${v.name} добавлен в корзину.`;}
+import { useFavorites } from '../stores/favorites';
+import type { Bouquet, Variety } from '../types';
+
+const varieties = ref<Variety[]>([]);
+const bouquets = ref<
+  {
+    id: number;
+    name: string;
+    price: string;
+    photo_url: string | null;
+    description: string;
+    items: Bouquet['flowers'];
+  }[]
+>([]);
+const error = ref('');
+const loading = ref(true);
+const search = ref('');
+const color = ref('');
+const available = ref(false);
+const desiredDate = ref('');
+const tab = ref<'flowers' | 'bouquets'>('flowers');
+const category = ref('');
+const added = ref('');
+const todayIso = localTodayIso();
+
+const cart = useCart();
+const favorites = useFavorites();
+
+async function toggleFavorite(id: number) {
+  try {
+    await favorites.toggle(id);
+  } catch {
+    /* Error message is stored in favorites.error. */
+  }
+}
+
+const filtered = computed(() =>
+  varieties.value.filter(
+    (v) =>
+      matchesVariety(v, search.value) &&
+      (!category.value || v.visualProfile?.category === category.value) &&
+      (!color.value || v.color === color.value) &&
+      (!available.value || v.available > 0),
+  ),
+);
+
+const colors = computed(() => [...new Set(varieties.value.map((v) => v.color).filter(Boolean))]);
+
+async function loadVarieties() {
+  const query = desiredDate.value
+    ? `?desired_date=${encodeURIComponent(desiredDate.value)}`
+    : '';
+  varieties.value = await request(`/catalog/varieties${query}`);
+}
+
+onMounted(async () => {
+  try {
+    const [, bouquetRows] = await Promise.all([
+      loadVarieties(),
+      request('/catalog/bouquets'),
+    ]);
+    bouquets.value = bouquetRows;
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    loading.value = false;
+  }
+});
+
+watch(desiredDate, async () => {
+  if (loading.value) return;
+  error.value = '';
+  try {
+    await loadVarieties();
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+});
+
+function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity: number }) {
+  cart.add({
+    kind: 'STEMS',
+    source: 'CATALOG',
+    flowers: [
+      {
+        variety_id: payload.variety.id,
+        stage: payload.stage,
+        quantity: payload.quantity,
+      },
+    ],
+  });
+  if (desiredDate.value) {
+    cart.setPreferredDate(desiredDate.value);
+  }
+  added.value = `${payload.variety.nameRu || payload.variety.name} (${payload.quantity} шт.) добавлен в корзину.`;
+}
 </script>
-<template><div class="wrap section"><div class="page-head"><div><h1>Каталог пионов</h1><p>Выберите сорта или готовую композицию.</p></div><RouterLink class="button secondary" to="/constructor">Собрать букет</RouterLink></div><div class="tabs"><button :class="{active:tab==='flowers'}" @click="tab='flowers'">Сорта</button><button :class="{active:tab==='bouquets'}" @click="tab='bouquets'">Готовые букеты</button></div><p v-if="loading" role="status">Загружаем каталог…</p><p v-else-if="error" class="error" role="alert">{{error}}</p><template v-else><div v-if="tab==='flowers'"><p v-if="favoriteError" class="error" role="alert">{{favoriteError}}</p><p v-if="added" role="status">{{added}} <RouterLink to="/cart">Перейти в корзину</RouterLink></p><div class="filter-row"><label>Поиск<input v-model="search" type="search" placeholder="Название сорта"></label><label>Группа<select v-model="category"><option value="">Все группы</option><option v-for="group in ['LIGHT','PINK','RED','OTHER']" :key="group" :value="group">{{categoryLabel(group)}}</option></select></label><label>Цвет<select v-model="color"><option value="">Все цвета</option><option v-for="c in colors" :key="c" :value="c">{{c}}</option></select></label><label class="check"><input v-model="available" type="checkbox"> Только в наличии</label></div><p v-if="!filtered.length" class="empty">Подходящих сортов пока нет.</p><div v-else class="product-grid"><article v-for="v in filtered" :key="v.id" class="product"><FlowerPortrait :variety="v" :stage="stages[v.id] || 'OPEN'" /><a v-if="v.photo_url" :href="v.photo_url" target="_blank" rel="noopener noreferrer">Справочное фото</a><div class="product-content"><h2>{{v.nameRu || v.name}}</h2><button class="link-button" @click="toggleFavorite(v.id)">{{favorites.includes(v.id)?'Убрать из избранного':'В избранное'}}</button><p>{{v.description}}</p><p>{{v.color}} <span v-if="v.available>0"> Доступно: {{v.available}} шт.</span><span v-else> Под заказ</span></p><label>Раскрытие<select v-model="stages[v.id]"><option value="BUD">Бутон ({{v.availability?.BUD ?? 0}} в наличии)</option><option value="OPEN">Раскрытый ({{v.availability?.OPEN ?? 0}} в наличии)</option></select></label><div class="product-bottom"><strong>{{v.price}} ₽ / стебель</strong><button class="button" @click="add(v)">В корзину</button></div></div></article></div></div><div v-else><p v-if="!bouquets.length" class="empty">Готовых букетов пока нет.</p><div v-else class="product-grid"><article v-for="b in bouquets" :key="b.id" class="product"><img v-if="b.photo_url" :src="b.photo_url" :alt="b.name"><div v-else class="photo-empty">Фото пока нет</div><div class="product-content"><h2>{{b.name}}</h2><p>{{b.description}}</p><div class="product-bottom"><strong>{{b.price}} ₽</strong><button class="button" @click="cart.add({kind:'READY',source:'CATALOG',template_id:b.id,flowers:b.items})">В корзину</button></div></div></article></div></div></template></div></template>
+
+<template>
+  <div class="wrap section">
+    <div class="page-head">
+      <div>
+        <h1>Каталог пионов</h1>
+        <p>Выберите сорта или готовую композицию.</p>
+      </div>
+      <RouterLink class="button secondary" to="/constructor">Собрать букет</RouterLink>
+    </div>
+
+    <div class="tabs">
+      <button type="button" :class="{ active: tab === 'flowers' }" @click="tab = 'flowers'">
+        Сорта
+      </button>
+      <button type="button" :class="{ active: tab === 'bouquets' }" @click="tab = 'bouquets'">
+        Готовые букеты
+      </button>
+    </div>
+
+    <p v-if="loading" role="status">Загружаем каталог…</p>
+    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+
+    <template v-else>
+      <div v-if="tab === 'flowers'">
+        <p v-if="favorites.error" class="error" role="alert">{{ favorites.error }}</p>
+        <p v-if="added" role="status" class="status-banner">
+          {{ added }} <RouterLink to="/cart">Перейти в корзину</RouterLink>
+        </p>
+
+        <div class="filter-row">
+          <label>
+            Поиск
+            <input v-model="search" type="search" placeholder="Название сорта" />
+          </label>
+          <label>
+            Группа
+            <select v-model="category">
+              <option value="">Все группы</option>
+              <option
+                v-for="group in ['LIGHT', 'PINK', 'RED', 'OTHER']"
+                :key="group"
+                :value="group"
+              >
+                {{ categoryLabel(group) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Цвет
+            <select v-model="color">
+              <option value="">Все цвета</option>
+              <option v-for="c in colors" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </label>
+          <label class="date-filter">
+            Дата получения
+            <input v-model="desiredDate" type="date" :min="todayIso" />
+          </label>
+          <label class="check">
+            <input v-model="available" type="checkbox" />
+            Только в наличии
+          </label>
+        </div>
+
+        <p v-if="!filtered.length" class="empty">Подходящих сортов пока нет.</p>
+        <div v-else class="product-grid variety-grid">
+          <VarietyCard
+            v-for="v in filtered"
+            :key="v.id"
+            :variety="v"
+            :is-favorite="favorites.has(v.id)"
+            @toggle-favorite="toggleFavorite"
+            @add-to-cart="addVariety"
+          />
+        </div>
+      </div>
+
+      <div v-else>
+        <p v-if="!bouquets.length" class="empty">Готовых букетов пока нет.</p>
+        <div v-else class="product-grid">
+          <article v-for="b in bouquets" :key="b.id" class="product">
+            <img v-if="b.photo_url" :src="b.photo_url" :alt="b.name" />
+            <div v-else class="photo-empty">Фото пока нет</div>
+            <div class="product-content">
+              <h2>{{ b.name }}</h2>
+              <p>{{ b.description }}</p>
+              <div class="product-bottom">
+                <strong>{{ b.price }} ₽</strong>
+                <button
+                  type="button"
+                  class="button"
+                  @click="cart.add({ kind: 'READY', source: 'CATALOG', template_id: b.id, flowers: b.items })"
+                >
+                  В корзину
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>

@@ -15,7 +15,13 @@ from .models import (
     Payment,
     User,
 )
-from .order_service import calculate, create_order, paid_total, transition
+from .order_service import (
+    calculate,
+    create_order,
+    paid_total,
+    transition,
+    verify_availability,
+)
 from .schemas import CheckoutInput, PaymentInput, RefundInput, StatusInput
 
 
@@ -111,6 +117,8 @@ def quote(data: CheckoutInput, db: Session, user: User):
         if not customer:
             raise HTTPException(404, "Покупатель не найден")
     result = calculate(db, data, user, customer)
+    if data.edit_order_id is None:
+        verify_availability(db, data, result["resolved"])
     result.pop("resolved")
     payload = data.model_dump(mode="json", exclude={"quote_token", "customer_id"})
     result["quote_token"] = sign_quote(

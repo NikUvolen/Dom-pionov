@@ -5,15 +5,17 @@ import {request} from '../api.mjs';
 import {safeStorage} from '../cart-storage.mjs';
 import {loadDraft,saveDraft,clearDraft,categoryLabel} from '../visual-ui.mjs';
 import {useCart} from '../stores/cart';
+import {useFavorites} from '../stores/favorites';
 import type {Flower,Variety,Material} from '../types';
 import BouquetPreview from '../components/BouquetPreview.vue';
 import FlowerPortrait from '../components/FlowerPortrait.vue';
 
-const varieties=ref<Variety[]>([]),materials=ref<Material[]>([]),flowers=ref<Flower[]>([]),packaging=ref<number|undefined>(),ribbon=ref<number|undefined>(),error=ref(''),loading=ref(true),added=ref(false),draftSaved=ref(false),category=ref('');
+const varieties=ref<Variety[]>([]),materials=ref<Material[]>([]),flowers=ref<Flower[]>([]),packaging=ref<number|undefined>(),ribbon=ref<number|undefined>(),error=ref(''),loading=ref(true),added=ref(false),draftSaved=ref(false),category=ref(''),onlyFavorites=ref(false);
 const cart=useCart();
+const favorites=useFavorites();
 const storage=safeStorage(typeof window==='undefined'?undefined:window);
-const groupedVarieties=computed(()=>varieties.value.filter(v=>!category.value||v.visualProfile?.category===category.value));
-function optionsFor(id:number){return varieties.value.filter(v=>!category.value||v.id===id||v.visualProfile?.category===category.value);}
+const groupedVarieties=computed(()=>varieties.value.filter(v=>(!category.value||v.visualProfile?.category===category.value)&&(!onlyFavorites.value||favorites.has(v.id))));
+function optionsFor(id:number){return varieties.value.filter(v=>v.id===id||((!category.value||v.visualProfile?.category===category.value)&&(!onlyFavorites.value||favorites.has(v.id))));}
 onMounted(async()=>{
  try{
   [varieties.value,materials.value]=await Promise.all([request('/catalog/varieties'),request('/catalog/materials')]);
@@ -37,7 +39,11 @@ function add(){if(!validateBouquet(flowers.value)){error.value='Укажите �
   <div>
    <p v-if="error" role="alert" class="error">{{error}}</p>
    <p v-if="!varieties.length" class="empty">Сорта пока не добавлены в каталог.</p>
-   <label v-if="varieties.length">Группа сортов<select v-model="category"><option value="">Все группы</option><option v-for="group in ['LIGHT','PINK','RED','OTHER']" :key="group" :value="group">{{categoryLabel(group)}}</option></select></label>
+   <div v-if="varieties.length" class="builder-filters">
+    <label>Группа сортов<select v-model="category"><option value="">Все группы</option><option v-for="group in ['LIGHT','PINK','RED','OTHER']" :key="group" :value="group">{{categoryLabel(group)}}</option></select></label>
+    <label class="check"><input v-model="onlyFavorites" type="checkbox"> Только избранные ({{favorites.count}})</label>
+   </div>
+   <p v-if="varieties.length && onlyFavorites && !groupedVarieties.length" class="empty">В избранном пока нет сортов. <RouterLink to="/catalog">Выбрать в каталоге</RouterLink></p>
    <div v-for="(flower,i) in flowers" :key="i" class="builder-row">
     <FlowerPortrait v-if="varieties.find(v=>v.id===flower.variety_id)" :variety="varieties.find(v=>v.id===flower.variety_id)!" :stage="flower.stage" class="builder-flower-portrait" />
     <label>Сорт<select v-model.number="flower.variety_id"><option v-if="!varieties.some(v=>v.id===flower.variety_id)" :value="flower.variety_id">Сорт недоступен</option><option v-for="v in optionsFor(flower.variety_id)" :key="v.id" :value="v.id">{{v.nameRu || v.name}}</option></select></label>
@@ -52,6 +58,8 @@ function add(){if(!validateBouquet(flowers.value)){error.value='Укажите �
 </div>
 </template>
 <style scoped>
+.builder-filters { display: flex; gap: 16px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
+.builder-filters > label:first-child { flex: 1; min-width: 180px; }
 .builder-row { grid-template-columns: 4.5rem minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
 @media (max-width: 600px) { .builder-row { grid-template-columns: 1fr 1fr; } }
 .builder-flower-portrait { width: 4.5rem; height: 4.5rem; flex: none; }
