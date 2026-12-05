@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from . import admin_service
@@ -57,8 +59,15 @@ def add_plot(data: PlotInput, db: Session = Depends(get_db)):
 
 
 @router.get("/bushes")
-def bushes(db: Session = Depends(get_db)):
-    return admin_service.bushes(db=db)
+def bushes(
+    plot_id: int | None = None,
+    variety_id: int | None = None,
+    active: bool | None = None,
+    db: Session = Depends(get_db),
+):
+    return admin_service.bushes(
+        db=db, plot_id=plot_id, variety_id=variety_id, active=active
+    )
 
 
 @router.post("/bushes", dependencies=[Depends(csrf)], status_code=201)
@@ -109,6 +118,18 @@ def materials(db: Session = Depends(get_db)):
 @router.post("/materials", dependencies=[Depends(csrf)], status_code=201)
 def add_material(data: MaterialInput, db: Session = Depends(get_db)):
     return admin_service.add_material(data=data, db=db)
+
+
+@router.get("/materials/{id}/movements")
+def material_movements(
+    id: int,
+    start: date | None = None,
+    end: date | None = None,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return admin_service.material_movements(db, id, start, end, limit, offset)
 
 
 @router.post("/materials/{id}/receipts", dependencies=[Depends(csrf)])

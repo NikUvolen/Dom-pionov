@@ -158,6 +158,7 @@ class LossInput(BaseModel):
 
 
 class PlotInput(BaseModel):
+    active: bool = True
     code: str = Field(min_length=1, max_length=100)
     note: str | None = None
 
@@ -179,11 +180,15 @@ class ForecastInput(BaseModel):
 
 
 class MaterialInput(BaseModel):
-    name: str
-    kind: Literal["RIBBON", "FILM", "PAPER", "OTHER"]
+    name: str | None = None
+    kind: Literal["RIBBON", "FILM", "PAPER", "OTHER"] | None = None
     color: str | None = None
-    unit: str
-    sale_price: Decimal = Field(ge=0)
+    unit: str | None = None
+    kind_id: int | None = None
+    color_id: int | None = None
+    unit_id: int | None = None
+    active: bool | None = None
+    sale_price: Decimal | None = Field(default=None, ge=0)
 
 
 class ReceiptInput(BaseModel):
@@ -231,7 +236,10 @@ class TemplateInput(BaseModel):
 
 
 class NormInput(BaseModel):
-    kind: Literal["RIBBON", "FILM", "PAPER", "OTHER"]
+    active: bool = True
+    unit_id: int | None = None
+    kind: Literal["RIBBON", "FILM", "PAPER", "OTHER"] | None = None
+    kind_id: int | None = None
     min_stems: int = Field(gt=0)
     max_stems: int | None = Field(default=None, gt=0)
     quantity: Decimal = Field(ge=0)

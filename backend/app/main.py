@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 
-from . import admin, auth, catalog, orders
+from . import admin, auth, catalog, orders, references
 
 app = FastAPI(title="Дом пионов", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(catalog.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
+app.include_router(references.router, prefix="/api/v1")
 app.include_router(orders.router, prefix="/api/v1")
 
 

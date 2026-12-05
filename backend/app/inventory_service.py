@@ -12,6 +12,8 @@ def update_plot(db: Session, id: int, data: PlotInput) -> Plot:
     if not row:
         raise HTTPException(404, "Участок не найден")
     row.code, row.note = data.code, data.note
+    if "active" in data.model_fields_set:
+        row.active = data.active
     db.commit()
     return row
 
@@ -20,15 +22,18 @@ def update_bush(db: Session, id: int, data: BushInput) -> Bush:
     row = db.scalar(select(Bush).where(Bush.id == id).with_for_update())
     if not row:
         raise HTTPException(404, "Куст не найден")
-    if not db.get(Plot, data.plot_id) or not db.get(Variety, data.variety_id):
+    plot = db.get(Plot, data.plot_id)
+    if not plot or not db.get(Variety, data.variety_id):
         raise HTTPException(404, "Участок или сорт не найден")
+    if row.plot_id != data.plot_id and not plot.active:
+        raise HTTPException(409, "Участок отключён")
     if (row.plot_id != data.plot_id or row.variety_id != data.variety_id) and db.scalar(
         select(CutBatch.id).where(CutBatch.bush_id == id).limit(1)
     ):
         raise HTTPException(
             409, "Нельзя менять участок или сорт куста с историей срезки"
         )
-    for key, val in data.model_dump().items():
+    for key, val in data.model_dump(exclude_unset=True).items():
         setattr(row, key, val)
     db.commit()
     return row
@@ -55,7 +60,7 @@ def update_material(db: Session, id: int, data: MaterialInput) -> Material:
         row.unit_id = None
     if row.color != data.color:
         row.color_id = None
-    for key, val in data.model_dump().items():
+    for key, val in data.model_dump(exclude_unset=True).items():
         setattr(row, key, val)
     db.commit()
     return row

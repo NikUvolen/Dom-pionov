@@ -49,12 +49,20 @@ def paid_total(db: Session, order_id: int) -> Decimal:
     )
 
 
-def resolve_material_quantity(db: Session, kind: str, stems: int) -> Decimal:
+def resolve_material_quantity(
+    db: Session,
+    kind: str,
+    stems: int,
+    unit_id: int | None = None,
+    legacy_norm_allowed: bool = False,
+) -> Decimal:
     """Resolve material consumption per bouquet from DB norms or default TЗ rules."""
     norm = db.scalar(
         select(MaterialNorm)
         .where(
             MaterialNorm.kind == kind,
+            MaterialNorm.active.is_(True),
+            MaterialNorm.unit_id == unit_id,
             MaterialNorm.min_stems <= stems,
             MaterialNorm.max_stems.is_(None) | (MaterialNorm.max_stems >= stems),
         )
@@ -62,6 +70,23 @@ def resolve_material_quantity(db: Session, kind: str, stems: int) -> Decimal:
     )
     if norm:
         return norm.quantity + norm.increment_per_ten * max(0, (stems - 40 + 9) // 10)
+    inactive = db.scalar(
+        select(MaterialNorm.id)
+        .where(
+            MaterialNorm.kind == kind,
+            MaterialNorm.active.is_(False),
+            MaterialNorm.unit_id == unit_id,
+            MaterialNorm.min_stems <= stems,
+            MaterialNorm.max_stems.is_(None) | (MaterialNorm.max_stems >= stems),
+        )
+        .limit(1)
+    )
+    if inactive:
+        raise HTTPException(409, "Норма расхода отключена")
+    if unit_id is not None and legacy_norm_allowed:
+        return resolve_material_quantity(db, kind, stems)
+    if unit_id is not None:
+        raise HTTPException(409, "Не настроена норма расхода для единицы материала")
     return material_quantity(kind, stems)
 
 
@@ -161,7 +186,9 @@ def calculate(
             if not material or not material.active or material.kind not in expected:
                 raise HTTPException(409, "Оформление недоступно")
             stems = sum(f.quantity for f in item.flowers)
-            quantity = resolve_material_quantity(db, material.kind, stems)
+            quantity = resolve_material_quantity(
+                db, material.kind, stems, material.unit_id, material.legacy_norm_allowed
+            )
             decoration += material.sale_price * quantity
             mats.append((material, quantity))
         resolved.append((item, entries, mats))

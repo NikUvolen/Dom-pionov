@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref,watch} from 'vue';
 import {request} from '../api.mjs';
-const props=defineProps<{row:Record<string,any>}>();
+const props=defineProps<{row:Record<string,any>;colors:Record<string,any>[]}>();
 const emit=defineEmits<{saved:[]}>();
 const data=ref<Record<string,any>>({}), error=ref(''), busy=ref(false);
 watch(()=>props.row, row=>{data.value=JSON.parse(JSON.stringify(row));data.value.nameRu ||= data.value.name;error.value='';},{immediate:true});
@@ -24,7 +24,7 @@ async function save(){
 <form class="form-grid" @submit.prevent="save">
  <label>Название на русском<input v-model="data.nameRu" required></label>
  <label>Международное название<input v-model="data.originalName"></label>
- <label>Цвет<input v-model="data.color" required></label>
+ <label>Цвет<select v-model="data.color" required><option v-if="data.color && !colors.some(c=>c.name===data.color)" :value="data.color">{{data.color}}</option><option v-for="color in colors" :key="color.id" :value="color.name">{{color.name}}</option></select></label>
  <label>Цена, ₽<input v-model="data.price" type="number" min="0" step="0.01" required></label>
  <label>Описание<input v-model="data.description"></label>
  <label>Ссылка на фото<input v-model="data.photo_url" type="url"></label>

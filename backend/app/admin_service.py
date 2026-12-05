@@ -5,10 +5,13 @@ from sqlalchemy.orm import Session
 from .inventory_lock import lock_inventory
 from .models import (
     Bush,
+    Color,
     CutBatch,
     HarvestForecast,
     Material,
+    MaterialKind,
     MaterialNorm,
+    MeasurementUnit,
     Movement,
     Plot,
     User,
@@ -120,12 +123,20 @@ def add_plot(data: PlotInput, db: Session):
     return obj(value)
 
 
-def bushes(db: Session):
-    return [obj(v) for v in db.scalars(select(Bush)).all()]
+def bushes(db: Session, plot_id=None, variety_id=None, active=None):
+    stmt = select(Bush)
+    if plot_id is not None:
+        stmt = stmt.where(Bush.plot_id == plot_id)
+    if variety_id is not None:
+        stmt = stmt.where(Bush.variety_id == variety_id)
+    if active is not None:
+        stmt = stmt.where(Bush.active == active)
+    return [obj(v) for v in db.scalars(stmt).all()]
 
 
 def add_bush(data: BushInput, db: Session):
-    get_or_404(db, Plot, data.plot_id)
+    if not get_or_404(db, Plot, data.plot_id).active:
+        raise HTTPException(409, "Участок отключён")
     get_or_404(db, Variety, data.variety_id)
     value = Bush(**data.model_dump())
     db.add(value)
@@ -147,6 +158,8 @@ def add_forecast(data: ForecastInput, db: Session):
     )
     if not variety:
         raise HTTPException(404, "Сорт не найден")
+    if data.plot_id and not get_or_404(db, Plot, data.plot_id).active:
+        raise HTTPException(409, "Участок отключён")
     overlap = db.scalar(
         select(HarvestForecast).where(
             HarvestForecast.variety_id == data.variety_id,
@@ -175,10 +188,12 @@ def batches(db: Session):
 def add_batch(data: BatchInput, db: Session, actor: User):
     lock_inventory(db)
     get_or_404(db, Variety, data.variety_id)
-    if data.plot_id:
-        get_or_404(db, Plot, data.plot_id)
+    if data.plot_id and not get_or_404(db, Plot, data.plot_id).active:
+        raise HTTPException(409, "Участок отключён")
     if data.bush_id:
         bush = get_or_404(db, Bush, data.bush_id)
+        if not get_or_404(db, Plot, bush.plot_id).active:
+            raise HTTPException(409, "Участок отключён")
         if bush.variety_id != data.variety_id or (
             data.plot_id and bush.plot_id != data.plot_id
         ):
@@ -303,16 +318,97 @@ def loss(id: int, data: LossInput, db: Session, actor: User):
     return obj(batch)
 
 
+def material_dto(db: Session, value: Material):
+    result = {
+        column.key: getattr(value, column.key) for column in value.__table__.columns
+    }
+    for key, model in (
+        ("kind", MaterialKind),
+        ("unit", MeasurementUnit),
+        ("color", Color),
+    ):
+        ref = (
+            db.get(model, getattr(value, f"{key}_id"))
+            if getattr(value, f"{key}_id")
+            else None
+        )
+        result[f"{key}_ref"] = obj(ref) if ref else None
+    result["available"] = value.stock - value.reserved
+    return result
+
+
 def materials(db: Session):
-    return [obj(v) for v in db.scalars(select(Material)).all()]
+    return [material_dto(db, v) for v in db.scalars(select(Material)).all()]
+
+
+def material_values(db: Session, data: MaterialInput, row: Material | None = None):
+    values = data.model_dump(exclude_unset=True)
+    for key, model, field in (
+        ("kind", MaterialKind, "code"),
+        ("unit", MeasurementUnit, "symbol"),
+        ("color", Color, "name"),
+    ):
+        id_key = f"{key}_id"
+        if id_key in values:
+            ref = db.get(model, values[id_key]) if values[id_key] is not None else None
+            if values[id_key] is not None and (not ref or not ref.active):  # type: ignore[attr-defined]
+                raise HTTPException(422, "Значение справочника недоступно")
+            if ref:
+                values[key] = getattr(ref, field)
+            elif key == "color":
+                values[key] = None
+        elif key in values and row and values[key] != getattr(row, key):
+            values[id_key] = None
+    if any(
+        key in values and values[key] is None
+        for key in ("name", "kind", "unit", "sale_price", "active")
+    ):
+        raise HTTPException(422, "Заполните обязательные поля")
+    if row is None and (
+        any(not values.get(key) for key in ("name", "kind", "unit"))
+        or values.get("sale_price") is None
+    ):
+        raise HTTPException(422, "Заполните обязательные поля")
+    kind = values.get("kind", row.kind if row else None)
+    unit_id = values.get("unit_id", row.unit_id if row else None)
+    unit = db.get(MeasurementUnit, unit_id) if unit_id else None
+    if any(key in data.model_fields_set for key in ("kind_id", "unit_id")):
+        kind_id = values.get("kind_id", row.kind_id if row else None)
+        if not kind_id or not unit_id:
+            raise HTTPException(422, "Выберите вид и единицу")
+    if unit and (
+        kind not in {"RIBBON", "FILM", "PAPER", "OTHER"}
+        or unit.code
+        not in (
+            {"M"}
+            if kind in {"RIBBON", "FILM"}
+            else {"M", "PCS"}
+            if kind == "PAPER"
+            else {"M", "PCS", "G"}
+        )
+    ):
+        raise HTTPException(422, "Единица не подходит виду материала")
+    if (
+        row
+        and (values.get("unit", row.unit) != row.unit or kind != row.kind)
+        and (
+            row.stock != 0
+            or db.scalar(
+                select(Movement.id).where(Movement.material_id == row.id).limit(1)
+            )
+        )
+    ):
+        raise HTTPException(409, "Нельзя менять единицу или тип материала с историей")
+    return values
 
 
 def add_material(data: MaterialInput, db: Session):
-    value = Material(**data.model_dump(), stock=0, reserved=0, unit_cost=0)
+    values = material_values(db, data)
+    value = Material(**values, stock=0, reserved=0, unit_cost=0)
     db.add(value)
     db.commit()
     db.refresh(value)
-    return obj(value)
+    return material_dto(db, value)
 
 
 def receipt(id: int, data: ReceiptInput, db: Session, actor: User):
@@ -334,11 +430,57 @@ def receipt(id: int, data: ReceiptInput, db: Session, actor: User):
         )
     )
     db.commit()
-    return obj(mat)
+    return material_dto(db, mat)
+
+
+def material_movements(db: Session, id, start, end, limit, offset):
+    from datetime import UTC, datetime, time, timedelta
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import func
+
+    get_or_404(db, Material, id)
+    if start and end and start > end:
+        raise HTTPException(422, "Некорректный период")
+    stmt = select(Movement).where(Movement.material_id == id)
+    zone = ZoneInfo("Asia/Irkutsk")
+    if start:
+        stmt = stmt.where(
+            Movement.created_at
+            >= datetime.combine(start, time.min, zone).astimezone(UTC)
+        )
+    if end:
+        stmt = stmt.where(
+            Movement.created_at
+            < datetime.combine(end + timedelta(days=1), time.min, zone).astimezone(UTC)
+        )
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = db.scalars(
+        stmt.order_by(Movement.created_at.desc(), Movement.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return {
+        "items": [
+            {
+                **obj(row),
+                "actor_name": actor.name
+                if (actor := db.get(User, row.actor_id))
+                else None,
+                "basis": f"Заказ №{row.order_id}" if row.order_id else row.reason,
+            }
+            for row in rows
+        ],
+        "total": total,
+    }
+
+
+def norm_dto(value):
+    return {**obj(value), "kind_id": value.kind_id, "unit_id": value.unit_id}
 
 
 def norms(db: Session):
-    return [obj(v) for v in db.scalars(select(MaterialNorm)).all()]
+    return [norm_dto(v) for v in db.scalars(select(MaterialNorm)).all()]
 
 
 def customers(db: Session):
@@ -404,12 +546,45 @@ def add_bouquet(data: TemplateInput, db: Session):
     return obj(b)
 
 
+def norm_kind(db: Session, data: NormInput):
+    if data.kind_id is not None:
+        unit = db.get(MeasurementUnit, data.unit_id) if data.unit_id else None
+        if not unit or not unit.active:
+            raise HTTPException(422, "Выберите единицу нормы")
+        kind = db.get(MaterialKind, data.kind_id)
+        if (
+            not kind
+            or not kind.active
+            or kind.code not in {"RIBBON", "FILM", "PAPER", "OTHER"}
+        ):
+            raise HTTPException(422, "Вид материала недоступен")
+        allowed = (
+            {"M"}
+            if kind.code in {"RIBBON", "FILM"}
+            else {"M", "PCS"}
+            if kind.code == "PAPER"
+            else {"M", "PCS", "G"}
+        )
+        if unit.code not in allowed:
+            raise HTTPException(422, "Единица не подходит виду материала")
+        if data.kind is not None and data.kind != kind.code:
+            raise HTTPException(422, "Вид материала не совпадает")
+        return kind.code
+    if not data.kind:
+        raise HTTPException(422, "Выберите вид материала")
+    return data.kind
+
+
 def add_norm(data: NormInput, db: Session):
+    lock_inventory(db)
+    kind = norm_kind(db, data)
     if data.max_stems is not None and data.max_stems < data.min_stems:
         raise HTTPException(422, "Некорректный диапазон")
     existing = db.scalar(
         select(MaterialNorm).where(
-            MaterialNorm.kind == data.kind,
+            MaterialNorm.kind == kind,
+            MaterialNorm.active.is_(True),
+            MaterialNorm.unit_id == data.unit_id,
             MaterialNorm.max_stems.is_(None)
             | (MaterialNorm.max_stems >= data.min_stems),
             MaterialNorm.min_stems <= data.max_stems
@@ -417,13 +592,15 @@ def add_norm(data: NormInput, db: Session):
             else true(),
         )
     )
-    if existing:
+    if existing and data.active:
         raise HTTPException(409, "Диапазоны норм пересекаются")
-    norm = MaterialNorm(**data.model_dump())
+    values = data.model_dump(exclude_unset=True)
+    values["kind"] = kind
+    norm = MaterialNorm(**values)
     db.add(norm)
     db.commit()
     db.refresh(norm)
-    return obj(norm)
+    return norm_dto(norm)
 
 
 from .models import Setting
@@ -457,13 +634,17 @@ def update_settings(data: SettingsInput, db: Session):
 
 
 def update_norm(id: int, data: NormInput, db: Session):
+    lock_inventory(db)
     norm = get_or_404(db, MaterialNorm, id)
+    kind = norm_kind(db, data)
     if data.max_stems is not None and data.max_stems < data.min_stems:
         raise HTTPException(422, "Некорректный диапазон")
     existing = db.scalar(
         select(MaterialNorm).where(
             MaterialNorm.id != id,
-            MaterialNorm.kind == data.kind,
+            MaterialNorm.kind == kind,
+            MaterialNorm.active.is_(True),
+            MaterialNorm.unit_id == data.unit_id,
             MaterialNorm.max_stems.is_(None)
             | (MaterialNorm.max_stems >= data.min_stems),
             MaterialNorm.min_stems <= data.max_stems
@@ -471,14 +652,16 @@ def update_norm(id: int, data: NormInput, db: Session):
             else true(),
         )
     )
-    if existing:
+    if existing and data.active:
         raise HTTPException(409, "Диапазоны норм пересекаются")
-    if norm.kind != data.kind:
+    if norm.kind != kind:
         norm.kind_id = None
-    for key, value in data.model_dump().items():
+    values = data.model_dump(exclude_unset=True)
+    values["kind"] = kind
+    for key, value in values.items():
         setattr(norm, key, value)
     db.commit()
-    return obj(norm)
+    return norm_dto(norm) if data.kind_id is not None else obj(norm)
 
 
 from .auth import normalize_phone
@@ -599,8 +782,79 @@ def dashboard(db: Session):
         )
     )
     failed = db.scalar(select(func.count(Outbox.id)).where(Outbox.status == "FAILED"))
+    from datetime import time, timedelta
+    from decimal import Decimal
+
+    plan = db.scalar(
+        select(SeasonPlanVersion)
+        .where(SeasonPlanVersion.year == now.year)
+        .order_by(SeasonPlanVersion.version.desc())
+        .limit(1)
+    )
+    zone = ZoneInfo("Asia/Irkutsk")
+    start_date = (
+        plan.start_date
+        if plan and plan.start_date
+        else now.date().replace(month=1, day=1)
+    )
+    end_date = (
+        plan.end_date
+        if plan and plan.end_date
+        else now.date().replace(month=12, day=31)
+    )
+    start_at = datetime.combine(start_date, time.min, zone).astimezone(UTC)
+    end_at = datetime.combine(end_date + timedelta(days=1), time.min, zone).astimezone(
+        UTC
+    )
+    completed = db.scalars(
+        select(Order)
+        .where(
+            Order.status == "COMPLETED",
+            Order.completed_at >= start_at,
+            Order.completed_at < end_at,
+            Order.completed_at <= now.astimezone(UTC),
+        )
+        .order_by(Order.completed_at, Order.id)
+    ).all()
+    cumulative = Decimal(0)
+    flowers = Decimal(0)
+    daily = {}
+    for order in completed:
+        cumulative += order.goods_total
+        flowers += order.flower_total - order.discount_amount
+        assert order.completed_at is not None
+        day = order.completed_at.astimezone(zone).date().isoformat()
+        daily[day] = str(cumulative)
+    upcoming = db.scalars(
+        select(Order)
+        .where(
+            Order.status.not_in(["COMPLETED", "CANCELLED"]),
+            Order.desired_date >= now.date(),
+        )
+        .order_by(Order.desired_date, Order.id)
+        .limit(10)
+    ).all()
+    awaiting = db.scalar(
+        select(func.count(Order.id)).where(Order.status == "AWAITING_PREPAYMENT")
+    )
+    season = {
+        "year": now.year,
+        "revenue": str(cumulative),
+        "plan_percent": str(flowers * 100 / plan.planned_revenue)
+        if plan and plan.planned_revenue
+        else None,
+    }
     return {
         "revenue": str(revenue),
+        "season": season,
+        "awaiting_prepayment": awaiting,
+        "revenue_series": [
+            {"date": day, "cumulative": amount} for day, amount in daily.items()
+        ],
+        "upcoming_orders": [
+            {"id": order.id, "desired_date": order.desired_date, "status": order.status}
+            for order in upcoming
+        ],
         "active_orders": active,
         "available_stems": stems,
         "low_materials": low,
@@ -713,4 +967,19 @@ def edit_forecast(id: int, data: ForecastInput, db: Session):
 
 
 def edit_material(id: int, data: MaterialInput, db: Session):
-    return obj(inventory_service.update_material(db, id, data))
+    lock_inventory(db)
+    row = db.scalar(select(Material).where(Material.id == id).with_for_update())
+    if row is None:
+        raise HTTPException(404, "Материал не найден")
+    values = material_values(db, data, row)
+    if (
+        values.get("kind", row.kind) != row.kind
+        or values.get("unit", row.unit) != row.unit
+        or values.get("unit_id", row.unit_id) != row.unit_id
+        or values.get("kind_id", row.kind_id) != row.kind_id
+    ):
+        row.legacy_norm_allowed = False
+    for key, value in values.items():
+        setattr(row, key, value)
+    db.commit()
+    return material_dto(db, row)

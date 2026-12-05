@@ -432,7 +432,18 @@ def recommend(
     available_rows = [r for r in rows if r["available"] > 0]
 
     norms = (
-        db.scalars(select(MaterialNorm).where(MaterialNorm.kind == material.kind)).all()
+        db.scalars(
+            select(MaterialNorm).where(
+                MaterialNorm.kind == material.kind,
+                MaterialNorm.active.is_(True),
+                (MaterialNorm.unit_id == material.unit_id)
+                | (
+                    MaterialNorm.unit_id.is_(None)
+                    if material.legacy_norm_allowed
+                    else False
+                ),
+            )
+        ).all()
         if material
         else []
     )
@@ -462,7 +473,13 @@ def recommend(
     def price_for_flowers(flowers_payload: list[dict]) -> Decimal:
         total_stems = sum(f["quantity"] for f in flowers_payload)
         if material:
-            used = resolve_material_quantity(db, material.kind, total_stems)
+            used = resolve_material_quantity(
+                db,
+                material.kind,
+                total_stems,
+                material.unit_id,
+                material.legacy_norm_allowed,
+            )
             if material.stock - material.reserved < used:
                 return Decimal("Infinity")
         checkout = CheckoutInput.model_validate(
@@ -571,7 +588,9 @@ def recommend(
 
     # 3. Check if selected packaging has enough stock even for 1 stem.
     if material:
-        min_mat_qty = resolve_material_quantity(db, material.kind, 1)
+        min_mat_qty = resolve_material_quantity(
+            db, material.kind, 1, material.unit_id, material.legacy_norm_allowed
+        )
         if material.stock - material.reserved < min_mat_qty:
             return save_and_return(
                 [],

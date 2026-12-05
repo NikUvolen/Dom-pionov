@@ -9,3 +9,5 @@
 @media(min-width:901px){.hero{min-height:calc(100svh - 106px)}}
 
 .fallback-blooms{display:flex;flex-wrap:wrap;gap:8px;padding:24px 0}.fallback-blooms span{width:24px;height:24px;background:var(--rose);border-radius:50%}
+
+.nav-icon{width:20px;height:20px;flex:none;margin-right:.65rem;vertical-align:middle}.admin-nav nav a{display:flex;align-items:center}

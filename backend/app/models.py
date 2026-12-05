@@ -92,6 +92,7 @@ class Plot(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(100), unique=True)
     note: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class Bush(Base):
@@ -221,6 +222,9 @@ class Material(Base):
     color_id: Mapped[int | None] = mapped_column(ForeignKey("colors.id"), index=True)
     unit_id: Mapped[int | None] = mapped_column(
         ForeignKey("measurement_units.id"), index=True
+    )
+    legacy_norm_allowed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
     )
     sale_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
@@ -392,6 +396,10 @@ class MaterialNorm(Base):
     kind_id: Mapped[int | None] = mapped_column(
         ForeignKey("material_kinds.id"), index=True
     )
+    unit_id: Mapped[int | None] = mapped_column(
+        ForeignKey("measurement_units.id"), index=True
+    )
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     min_stems: Mapped[int] = mapped_column(Integer)
     max_stems: Mapped[int | None] = mapped_column(Integer)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 4))
