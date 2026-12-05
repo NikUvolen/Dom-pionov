@@ -25,10 +25,30 @@ from .schemas import (
     VarietyInput,
 )
 
+_NEW_FIELDS = {
+    Material: {"kind_id", "color_id", "unit_id"},
+    MaterialNorm: {"kind_id"},
+    Variety: {
+        "shade",
+        "flower_form",
+        "fragrance_intensity",
+        "fragrance_description",
+        "bud_diameter_min_cm",
+        "bud_diameter_max_cm",
+        "bloom_diameter_min_cm",
+        "bloom_diameter_max_cm",
+        "stem_length_min_cm",
+        "stem_length_max_cm",
+    },
+}
+
 
 def obj(value):
+    hidden = _NEW_FIELDS.get(type(value), set())
     result = {
-        column.key: getattr(value, column.key) for column in value.__table__.columns
+        column.key: getattr(value, column.key)
+        for column in value.__table__.columns
+        if column.key not in hidden
     }
     if isinstance(value, Variety):
         result.update(
@@ -453,6 +473,8 @@ def update_norm(id: int, data: NormInput, db: Session):
     )
     if existing:
         raise HTTPException(409, "Диапазоны норм пересекаются")
+    if norm.kind != data.kind:
+        norm.kind_id = None
     for key, value in data.model_dump().items():
         setattr(norm, key, value)
     db.commit()
@@ -586,28 +608,72 @@ def dashboard(db: Session):
     }
 
 
-from .models import SeasonPlan
+from .models import SeasonPlan, SeasonPlanVersion
 from .schemas import SeasonPlanInput
+
+
+def _legacy_season_plan(row: SeasonPlan):
+    return {
+        "id": row.id,
+        "year": row.year,
+        "bush_count": row.bush_count,
+        "per_bush": row.per_bush,
+        "approved_at": row.approved_at,
+    }
 
 
 def season_plans(db: Session):
     return [
-        obj(row)
+        _legacy_season_plan(row)
         for row in db.scalars(select(SeasonPlan).order_by(SeasonPlan.year.desc())).all()
     ]
 
 
-def approve_season_plan(data: SeasonPlanInput, db: Session):
+def approve_season_plan(data: SeasonPlanInput, db: Session, actor: User | None = None):
     from sqlalchemy import func
 
     if db.scalar(select(SeasonPlan).where(SeasonPlan.year == data.year)):
         raise HTTPException(409, "План сезона уже утверждён")
-    count = db.scalar(select(func.count(Bush.id)).where(Bush.active.is_(True))) or 0
+    active_bushes = db.execute(
+        select(Variety.id, Variety.name_ru, Variety.name, func.count(Bush.id))
+        .join(Bush, Bush.variety_id == Variety.id)
+        .where(Bush.active.is_(True))
+        .group_by(Variety.id, Variety.name_ru, Variety.name)
+        .order_by(Variety.id)
+    ).all()
+    count = sum(bush_count for _, _, _, bush_count in active_bushes)
     row = SeasonPlan(year=data.year, bush_count=count, per_bush=data.per_bush)
     db.add(row)
+    db.flush()
+    assert row.approved_at is not None
+    db.add(
+        SeasonPlanVersion(
+            plan_id=row.id,
+            version=1,
+            year=row.year,
+            bush_count=count,
+            per_bush=row.per_bush,
+            planned_revenue=count * row.per_bush,
+            variety_snapshot=[
+                {
+                    "variety_id": variety_id,
+                    "variety_name": name_ru or name,
+                    "bush_count": bush_count,
+                    "opening_stems": None,
+                    "planned_cut_stems": None,
+                    "planned_sold_stems": None,
+                    "revenue_override": None,
+                    "planned_revenue": format(bush_count * row.per_bush, ".2f"),
+                }
+                for variety_id, name_ru, name, bush_count in active_bushes
+            ],
+            approved_at=row.approved_at,
+            approved_by=actor.id if actor else None,
+        )
+    )
     db.commit()
     db.refresh(row)
-    return obj(row)
+    return _legacy_season_plan(row)
 
 
 def update_bouquet(id: int, data: TemplateInput, db: Session):

@@ -8,12 +8,14 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,7 +54,37 @@ class Variety(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     photo_url: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    __table_args__ = (CheckConstraint("price >= 0"),)
+    shade: Mapped[str | None] = mapped_column(String(100))
+    flower_form: Mapped[str | None] = mapped_column(String(100))
+    fragrance_intensity: Mapped[str | None] = mapped_column(String(30))
+    fragrance_description: Mapped[str | None] = mapped_column(Text)
+    bud_diameter_min_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    bud_diameter_max_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    bloom_diameter_min_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    bloom_diameter_max_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    stem_length_min_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    stem_length_max_cm: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    __table_args__ = (
+        CheckConstraint("price >= 0"),
+        CheckConstraint(
+            "bud_diameter_min_cm BETWEEN 0.01 AND 9999.99"
+            " AND bud_diameter_max_cm BETWEEN 0.01 AND 9999.99"
+            " AND bud_diameter_max_cm >= bud_diameter_min_cm",
+            name="ck_varieties_bud_diameter_range",
+        ),
+        CheckConstraint(
+            "bloom_diameter_min_cm BETWEEN 0.01 AND 9999.99"
+            " AND bloom_diameter_max_cm BETWEEN 0.01 AND 9999.99"
+            " AND bloom_diameter_max_cm >= bloom_diameter_min_cm",
+            name="ck_varieties_bloom_diameter_range",
+        ),
+        CheckConstraint(
+            "stem_length_min_cm BETWEEN 0.01 AND 9999.99"
+            " AND stem_length_max_cm BETWEEN 0.01 AND 9999.99"
+            " AND stem_length_max_cm >= stem_length_min_cm",
+            name="ck_varieties_stem_length_range",
+        ),
+    )
 
 
 class Plot(Base):
@@ -104,6 +136,78 @@ class HarvestForecast(Base):
     )
 
 
+def _dictionary_name_index(table_name, name):
+    return Index(
+        f"uq_{table_name}_normalized_name",
+        func.lower(
+            func.regexp_replace(name.collate("pg_c_utf8"), "[[:space:]]+", "", "g")
+        ),
+        unique=True,
+    ).ddl_if(dialect="postgresql")
+
+
+class ColorGroup(Base):
+    __tablename__ = "color_groups"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    __table_args__ = (
+        CheckConstraint("name ~ '[^[:space:]]'", name="ck_color_groups_name").ddl_if(
+            dialect="postgresql"
+        ),
+        _dictionary_name_index(__tablename__, name),
+    )
+
+
+class Color(Base):
+    __tablename__ = "colors"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int | None] = mapped_column(
+        ForeignKey("color_groups.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    hex_code: Mapped[str] = mapped_column(String(7))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    __table_args__ = (
+        CheckConstraint("name ~ '[^[:space:]]'", name="ck_colors_name").ddl_if(
+            dialect="postgresql"
+        ),
+        CheckConstraint(
+            "hex_code ~ '^#[0-9A-F]{6}$'", name="ck_colors_hex_code"
+        ).ddl_if(dialect="postgresql"),
+        _dictionary_name_index(__tablename__, name),
+    )
+
+
+class MaterialKind(Base):
+    __tablename__ = "material_kinds"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    __table_args__ = (
+        CheckConstraint("name ~ '[^[:space:]]'", name="ck_material_kinds_name").ddl_if(
+            dialect="postgresql"
+        ),
+        _dictionary_name_index(__tablename__, name),
+    )
+
+
+class MeasurementUnit(Base):
+    __tablename__ = "measurement_units"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    symbol: Mapped[str] = mapped_column(String(20))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    __table_args__ = (
+        CheckConstraint(
+            "name ~ '[^[:space:]]'", name="ck_measurement_units_name"
+        ).ddl_if(dialect="postgresql"),
+        _dictionary_name_index(__tablename__, name),
+    )
+
+
 class Material(Base):
     __tablename__ = "materials"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -111,6 +215,13 @@ class Material(Base):
     kind: Mapped[str] = mapped_column(String(30))
     color: Mapped[str | None] = mapped_column(String(100))
     unit: Mapped[str] = mapped_column(String(20))
+    kind_id: Mapped[int | None] = mapped_column(
+        ForeignKey("material_kinds.id"), index=True
+    )
+    color_id: Mapped[int | None] = mapped_column(ForeignKey("colors.id"), index=True)
+    unit_id: Mapped[int | None] = mapped_column(
+        ForeignKey("measurement_units.id"), index=True
+    )
     sale_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
     stock: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
@@ -278,6 +389,9 @@ class MaterialNorm(Base):
     __tablename__ = "material_norms"
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(30))
+    kind_id: Mapped[int | None] = mapped_column(
+        ForeignKey("material_kinds.id"), index=True
+    )
     min_stems: Mapped[int] = mapped_column(Integer)
     max_stems: Mapped[int | None] = mapped_column(Integer)
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 4))
@@ -293,8 +407,72 @@ class SeasonPlan(Base):
     year: Mapped[int] = mapped_column(Integer, unique=True)
     bush_count: Mapped[int] = mapped_column(Integer)
     per_bush: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    approved_at: Mapped[datetime] = mapped_column(
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), server_default="APPROVED")
+    approved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "(status = 'DRAFT' AND approved_at IS NULL) OR "
+            "(status = 'APPROVED' AND approved_at IS NOT NULL)",
+            name="ck_season_plans_status",
+        ),
+        CheckConstraint("end_date >= start_date", name="ck_season_plans_date_range"),
+    )
+
+
+class SeasonPlanVariety(Base):
+    __tablename__ = "season_plan_varieties"
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("season_plans.id"), primary_key=True
+    )
+    variety_id: Mapped[int] = mapped_column(
+        ForeignKey("flower_varieties.id"), primary_key=True, index=True
+    )
+    bush_count: Mapped[int]
+    opening_stems: Mapped[int]
+    planned_cut_stems: Mapped[int]
+    planned_sold_stems: Mapped[int]
+    revenue_override: Mapped[Decimal | None] = mapped_column(Numeric(24, 2))
+    __table_args__ = (
+        CheckConstraint(
+            "bush_count >= 0 AND opening_stems >= 0 AND planned_cut_stems >= 0 "
+            "AND planned_sold_stems >= 0 AND revenue_override >= 0",
+            name="ck_season_plan_varieties_nonnegative",
+        ),
+        CheckConstraint(
+            "planned_sold_stems <= CAST(planned_cut_stems AS BIGINT) + opening_stems",
+            name="ck_season_plan_varieties_sales_supply",
+        ),
+    )
+
+
+class SeasonPlanVersion(Base):
+    __tablename__ = "season_plan_versions"
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("season_plans.id"), primary_key=True
+    )
+    version: Mapped[int] = mapped_column(primary_key=True)
+    year: Mapped[int]
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    bush_count: Mapped[int]
+    per_bush: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    planned_revenue: Mapped[Decimal] = mapped_column(Numeric(24, 2))
+    variety_snapshot: Mapped[list[dict] | None] = mapped_column(JSON(none_as_null=True))
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("version > 0", name="ck_season_plan_versions_number"),
+        CheckConstraint(
+            "end_date >= start_date", name="ck_season_plan_versions_date_range"
+        ),
+        CheckConstraint(
+            "json_typeof(variety_snapshot) = 'array'",
+            name="ck_season_plan_versions_variety_snapshot",
+        ).ddl_if(dialect="postgresql"),
     )
 
 

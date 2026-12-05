@@ -2,8 +2,11 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -14,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.db import Base
+from backend.app.models import Order, User, Variety
 
 
 class LegacySale(Base):
@@ -25,7 +29,51 @@ class LegacySale(Base):
     quantity: Mapped[int] = mapped_column(Integer)
     sold_on: Mapped[date | None] = mapped_column(Date)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    __table_args__ = (UniqueConstraint("source", "source_id"),)
+    variety_id: Mapped[int | None] = mapped_column(
+        ForeignKey(Variety.id, name="fk_legacy_sales_variety_id")
+    )
+    linked_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey(Order.id, name="fk_legacy_sales_linked_order_id"), index=True
+    )
+    revenue_basis: Mapped[str] = mapped_column(String(12), server_default="UNKNOWN")
+    __table_args__ = (
+        UniqueConstraint("source", "source_id"),
+        CheckConstraint(
+            "revenue_basis IN ('UNKNOWN', 'FLOWERS_ONLY', 'TOTAL')",
+            name="ck_legacy_sales_revenue_basis",
+        ),
+        Index("ix_legacy_sales_sold_on", "sold_on"),
+        Index("ix_legacy_sales_variety_id_sold_on", "variety_id", "sold_on"),
+    )
+
+
+class HistoricalSeason(Base):
+    __tablename__ = "historical_seasons"
+    year: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    __table_args__ = (
+        CheckConstraint("year BETWEEN 1 AND 9999", name="ck_historical_seasons_year"),
+        CheckConstraint("start_date <= end_date", name="ck_historical_seasons_dates"),
+    )
+
+
+class HistoricalSeasonCoverage(Base):
+    __tablename__ = "historical_season_coverage"
+    season_year: Mapped[int] = mapped_column(
+        ForeignKey(HistoricalSeason.year), primary_key=True
+    )
+    metric: Mapped[str] = mapped_column(String(16), primary_key=True)
+    confirmed_by: Mapped[int] = mapped_column(ForeignKey(User.id))
+    confirmed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "metric IN ('SOLD_STEMS', 'FLOWER_REVENUE', 'CUT_STEMS')",
+            name="ck_historical_season_coverage_metric",
+        ),
+    )
 
 
 class Outbox(Base):

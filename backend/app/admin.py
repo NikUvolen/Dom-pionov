@@ -219,8 +219,12 @@ def season_plans(db: Session = Depends(get_db)):
 
 
 @router.post("/season-plans", dependencies=[Depends(csrf)], status_code=201)
-def approve_season_plan(data: SeasonPlanInput, db: Session = Depends(get_db)):
-    return admin_service.approve_season_plan(data=data, db=db)
+def approve_season_plan(
+    data: SeasonPlanInput,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_seller),
+):
+    return admin_service.approve_season_plan(data=data, db=db, actor=actor)
 
 
 @router.patch("/bouquets/{id}", dependencies=[Depends(csrf)])

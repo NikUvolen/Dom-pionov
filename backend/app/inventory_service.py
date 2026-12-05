@@ -49,6 +49,12 @@ def update_material(db: Session, id: int, data: MaterialInput) -> Material:
         or db.scalar(select(Movement.id).where(Movement.material_id == id).limit(1))
     ):
         raise HTTPException(409, "Нельзя менять единицу или тип материала с историей")
+    if row.kind != data.kind:
+        row.kind_id = None
+    if row.unit != data.unit:
+        row.unit_id = None
+    if row.color != data.color:
+        row.color_id = None
     for key, val in data.model_dump().items():
         setattr(row, key, val)
     db.commit()
