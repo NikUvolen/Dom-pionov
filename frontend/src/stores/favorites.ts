@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { request } from '../api.mjs';
 import { safeStorage } from '../cart-storage.mjs';
 import {
-  clearGuestFavorites,
   loadGuestFavorites,
   normalizeFavoriteIds,
   saveGuestFavorites,
@@ -14,6 +13,7 @@ function hostStorage() {
 }
 
 let inFlightSync: Promise<void> | null = null;
+let generation = 0;
 
 export const useFavorites = defineStore('favorites', {
   state: () => ({
@@ -27,31 +27,32 @@ export const useFavorites = defineStore('favorites', {
   },
   actions: {
     async syncForUser(user: User | null) {
+      const current = ++generation;
+      const storage = hostStorage();
+      this.error = '';
+      this.userId = user?.id ?? null;
+      this.ids = user ? [] : loadGuestFavorites(storage);
       const task = (async () => {
-        const storage = hostStorage();
-        this.error = '';
-        if (!user) {
-          this.userId = null;
-          this.ids = loadGuestFavorites(storage);
-          return;
-        }
+        if (!user) return;
         const guestIds = loadGuestFavorites(storage);
-        if (guestIds.length) {
-          for (const id of guestIds) {
-            try {
-              await request(`/favorites/${id}`, { method: 'POST' });
-            } catch {
-              /* Ignore inactive or deleted cultivars during guest merge. */
-            }
+        const pending: number[] = [];
+        for (const id of guestIds) {
+          if (current !== generation) return;
+          try {
+            await request(`/favorites/${id}`, { method: 'POST' });
+          } catch (e) {
+            pending.push(id);
+            if (current === generation) this.error = (e as Error).message;
           }
-          clearGuestFavorites(storage);
         }
+        if (current !== generation) return;
+        saveGuestFavorites(storage, pending);
         try {
           const serverIds = await request('/favorites');
-          this.userId = user.id;
+          if (current !== generation) return;
           this.ids = normalizeFavoriteIds(serverIds);
         } catch (e) {
-          this.error = (e as Error).message;
+          if (current === generation) this.error = (e as Error).message;
         }
       })();
       inFlightSync = task;
@@ -64,9 +65,11 @@ export const useFavorites = defineStore('favorites', {
       }
     },
     async toggle(varietyId: number) {
+      const current = generation;
       if (inFlightSync) {
         await inFlightSync;
       }
+      if (current !== generation) return;
       this.error = '';
       const exists = this.ids.includes(varietyId);
       const storage = hostStorage();
@@ -75,10 +78,12 @@ export const useFavorites = defineStore('favorites', {
           await request(`/favorites/${varietyId}`, {
             method: exists ? 'DELETE' : 'POST',
           });
+          if (current !== generation) return;
           this.ids = exists
             ? this.ids.filter((id) => id !== varietyId)
             : normalizeFavoriteIds([...this.ids, varietyId]);
         } catch (e) {
+          if (current !== generation) return;
           this.error = (e as Error).message;
           throw e;
         }

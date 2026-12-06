@@ -21,18 +21,21 @@ const favoriteVarieties = computed(() =>
   varieties.value.filter((v) => favorites.has(v.id)),
 );
 
+let requestVersion = 0;
 async function loadVarieties() {
+  const version = ++requestVersion;
   loading.value = true;
   error.value = '';
   try {
     const query = desiredDate.value
       ? `?desired_date=${encodeURIComponent(desiredDate.value)}`
       : '';
-    varieties.value = await request(`/catalog/varieties${query}`);
+    const result = await request(`/catalog/varieties${query}`);
+    if (version === requestVersion) varieties.value = result;
   } catch (e) {
-    error.value = (e as Error).message;
+    if (version === requestVersion) error.value = (e as Error).message;
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 

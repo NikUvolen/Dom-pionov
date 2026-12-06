@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import {computed,onMounted,reactive,ref,watch} from 'vue';
+import {computed,defineAsyncComponent,onMounted,reactive,ref,watch} from 'vue';
 import {useRoute} from 'vue-router';
 import {request} from '../api.mjs';
-import ReportRunChart from './ReportRunChart.vue';
+const ReportPdfPreview=defineAsyncComponent(()=>import('./ReportPdfPreview.vue'));
 type Column={key:string;label:string;unit:string|null};
 type Chart={key:string;title:string;unit:string;series:{key:string;label:string;style:string;points:{x:string|number;value:string|number|null}[]}[]};
 type Result={id:string;type:string;filters:{start?:string;end?:string;as_of?:string;year?:number;version?:number;mode?:string};metrics:{key:string;label:string;value:string|number|null;unit:string|null}[];charts:Chart[];tables:{key:string;title:string;columns:Column[];rows:Record<string,unknown>[];totals:Record<string,unknown>|null}[];forecast_details?:{status:string}};
@@ -22,16 +22,6 @@ const filterSet=computed(()=>{
  if(f.view==='PAYMENTS'||(f.view==='SALES'&&f.basis==='paid'))return new Set(paymentFilters);
  return new Set(({SALES:['variety_id','customer_id','plot_id','kind','channel','status'],VARIETIES:['variety_id','plot_id'],CUSTOMERS:['customer_id','channel'],BOUQUETS:['kind'],HARVEST:['variety_id','plot_id'],CHANNELS:['channel','status'],PREORDERS_RECOMMENDATIONS:['variety_id','plot_id','channel','status']} as Record<string,string[]>)[f.view]||[]);
 });
-function show(v: unknown) {
- if (v === null || v === undefined) return '—';
- if (typeof v === 'number') return new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2}).format(v);
- if (typeof v === 'string' && /^-?\d+\.\d+$/.test(v)) {
-  const [whole, fraction=''] = v.split('.');
-  const decimals = fraction.replace(/0+$/, '');
-  return whole!.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + (decimals ? ',' + decimals : '');
- }
- return String(v);
-}
 async function loadVersions(){versions.value=[];if(!f.plan_id)return;try{versions.value=await request('/admin/planning/seasons/'+f.plan_id+'/versions');if(!versions.value.some(v=>String(v.version)===f.version))f.version=String(versions.value[0]?.version||'');}catch(e){error.value=(e as Error).message;}}
 watch(()=>f.plan_id,loadVersions);
 function resetMeasures(){
@@ -45,10 +35,10 @@ watch([()=>f.view,()=>f.basis,()=>f.mode,()=>f.variety_id,()=>f.customer_id,()=>
  if(f.view==='PAYMENTS')f.basis='paid';
  else if(f.basis==='paid'&&f.view!=='SALES')f.basis='completed';
 });
-watch(()=>mode.value,()=>{f.variety_id='';result.value=null;error.value='';resetMeasures();});
+watch(()=>mode.value,()=>{f.variety_id='';error.value='';resetMeasures();});
 onMounted(async()=>{try{[plans.value,varieties.value,customers.value,plots.value,historicalSeasons.value]=await Promise.all([request('/admin/planning/seasons'),request('/admin/varieties'),request('/admin/customers'),request('/admin/plots'),request('/admin/historical-seasons')]);await loadVersions();}catch(e){error.value=(e as Error).message;}});
 async function generate(){
- busy.value=true;error.value='';result.value=null;
+ busy.value=true;error.value='';
  try{
   let payload:Record<string,unknown>;
   if(mode.value==='PLAN_ACTUAL')payload={type:'PLAN_ACTUAL',plan_id:Number(f.plan_id),version:Number(f.version),as_of:f.as_of,metric:f.metric,...(f.variety_id?{variety_id:Number(f.variety_id)}:{})};
@@ -72,7 +62,7 @@ async function generate(){
 </script>
 <template>
  <section class="editor report-runs">
-  <div class="tabs"><button type="button" :disabled="busy" :class="{active:mode==='ANALYTICS'}" @click="mode='ANALYTICS';result=null">Аналитический отчёт</button><button type="button" :disabled="busy" :class="{active:mode==='PLAN_ACTUAL'}" @click="mode='PLAN_ACTUAL';result=null">План-факт</button></div>
+  <div class="tabs"><button type="button" :disabled="busy" :class="{active:mode==='ANALYTICS'}" @click="mode='ANALYTICS'">Аналитический отчёт</button><button type="button" :disabled="busy" :class="{active:mode==='PLAN_ACTUAL'}" @click="mode='PLAN_ACTUAL'">План-факт</button></div>
   <form class="form-stack" @submit.prevent="generate"><fieldset :disabled="busy" class="report-parameters"><div class="form-grid">
    <template v-if="mode==='ANALYTICS'">
     <label v-if="f.mode!=='SEASON_COMPARISON'">Начало периода<input v-model="f.start" type="date" required></label><label v-if="f.mode!=='SEASON_COMPARISON'">Конец периода<input v-model="f.end" type="date" required></label>
@@ -91,16 +81,10 @@ async function generate(){
    <label v-if="mode==='ANALYTICS'&&filterSet.has('status')">Статус<select v-model="f.status"><option value="">Все статусы</option><option value="COMPLETED">Выполнен</option><option value="CANCELLED">Отменён</option><option value="AWAITING_PREPAYMENT">Ожидает предоплаты</option><option value="CONFIRMED">Подтверждён</option></select></label>
   </div><fieldset v-if="mode==='ANALYTICS' && availableMeasures.length"><legend>Показатели</legend><label v-for="measure in availableMeasures" :key="measure.key" class="check"><input v-model="selectedMeasures" type="checkbox" :value="measure.key">{{measure.label}}</label></fieldset><button class="button" :disabled="busy">{{busy?'Формируем…':'Сформировать отчёт'}}</button></fieldset></form>
   <p v-if="error" class="error" role="alert">{{error}}</p>
-  <template v-if="result"><h2 class="report-result-heading">{{result.type === 'PLAN_ACTUAL' ? 'План-факт' : 'Аналитический отчёт'}}</h2>
-   <p v-if="result.type === 'PLAN_ACTUAL'">Сезон {{result.filters.year}} · версия {{result.filters.version}} · на {{result.filters.as_of}}</p>
-   <p v-else-if="result.filters.mode!=='SEASON_COMPARISON'">{{result.filters.start}} — {{result.filters.end}}</p>
+  <template v-if="result">
+   <h2 class="report-result-heading">Предварительный просмотр</h2>
    <div class="actions"><a class="button secondary" :href="'/api/v1/admin/report-runs/'+result.id+'/pdf'">PDF</a><a class="button secondary" :href="'/api/v1/admin/report-runs/'+result.id+'/xlsx'">Excel</a></div>
-   <div class="stats"><div v-for="m in result.metrics" :key="m.key"><span>{{m.label}}</span><strong>{{show(m.value)}}<template v-if="m.value!==null && m.unit">&nbsp;{{m.unit}}</template></strong></div></div>
-   <p v-if="result.forecast_details?.status==='INSUFFICIENT_DATA'">Недостаточно данных для прогноза.</p>
-   <p v-else-if="result.forecast_details?.status==='SEASON_ENDED'">Сезон завершён.</p>
-   <p v-else-if="result.forecast_details?.status==='AVAILABLE'">Прогноз основан на данных прошлых сезонов.</p>
-   <ReportRunChart v-for="chart in result.charts" :key="chart.key" :title="chart.title" :unit="chart.unit" :series="chart.series"/>
-   <section v-for="table in result.tables" :key="table.key"><h3>{{table.title}}</h3><div class="table-wrap"><table><thead><tr><th v-for="column in table.columns" :key="column.key">{{column.label}}{{column.unit?' ('+column.unit+')':''}}</th></tr></thead><tbody><tr v-for="(row,i) in table.rows" :key="i"><td v-for="column in table.columns" :key="column.key" :class="{positive:column.key==='deviation' && Number(row[column.key])>0,negative:column.key==='deviation' && Number(row[column.key])<0}">{{show(row[column.key])}}</td></tr></tbody><tfoot v-if="table.totals"><tr><td v-for="column in table.columns" :key="column.key">{{show(table.totals[column.key])}}</td></tr></tfoot></table></div></section>
+   <ReportPdfPreview :id="result.id" />
   </template>
  </section>
 </template>

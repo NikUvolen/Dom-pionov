@@ -190,7 +190,7 @@ def test_season_run_nets_dated_returns_and_keeps_confirmed_archive_comparable():
         assert payload["tables"][0]["rows"][0]["plan"] is None
         assert payload["tables"][0]["totals"]["actual"] == "90.00"
         assert (
-            load_workbook(BytesIO(snapshot_xlsx(payload))).worksheets[0]["B3"].value
+            load_workbook(BytesIO(snapshot_xlsx(payload)))["1. Показатели"]["B3"].value
             == 90
         )
 

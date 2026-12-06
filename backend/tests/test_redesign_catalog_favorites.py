@@ -35,6 +35,18 @@ def _client_with_db(engine):
     return TestClient(app)
 
 
+def test_customer_view_keeps_seller_description_without_import_notes():
+    from backend.app.catalog import _public_description
+
+    source = (
+        "Цветовая группа: белый. Цена указана за один срезанный стебель. "
+        "Справочное фото сорта, не фото хозяйства. Фото: Автор; "
+        "CC BY 4.0 (https://example.test/license); источник: https://example.test/photo "
+        "Мягкий молочный оттенок."
+    )
+    assert _public_description(source) == "Мягкий молочный оттенок."
+
+
 def test_catalog_description_migration_updates_25_and_preserves_edits(
     redesign_migration_db,
 ):
@@ -42,15 +54,20 @@ def test_catalog_description_migration_updates_25_and_preserves_edits(
     command.upgrade(config, "d2a100000005")
     profiles = json.loads(PROFILES_PATH.read_text())
 
+    originals = json.loads(
+        (
+            Path(__file__).parents[2] / "docs/data/farm-catalog-2026-12-02.json"
+        ).read_text()
+    )["varieties"]
+    description_by_name = {r["name"]: r["description"] for r in originals}
+    seller_edit = (
+        description_by_name[originals[0]["name"]] + " Авторская заметка о цветке."
+    )
     with engine.begin() as conn:
         for idx, p in enumerate(profiles, start=1):
-            desc = (
-                "Цветовая группа: кремово-белый. Цена указана за один срезанный стебель. "
-                "Справочное фото сорта, не фото хозяйства. Фото: Author; "
-                "CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0)"
-            )
+            desc = description_by_name.get(p["nameRu"], "")
             if p["id"] == "pv-002":
-                desc = "Авторское описание продавца для Класс Акт."
+                desc = seller_edit
             conn.execute(
                 text(
                     """
@@ -79,10 +96,10 @@ def test_catalog_description_migration_updates_25_and_preserves_edits(
                     (id, name, name_ru, original_name, visual_profile_id, color, price, description, active)
                 VALUES
                     (26, 'Армани', 'Армани', NULL, NULL, 'Бордовый', 400.00,
-                     'Цветовая группа: бордовый. Цена указана за один срезанный стебель. Иллюстративное фото пиона: https://commons.wikimedia.org/wiki/File:Peony_1.jpg',
-                     true)
+                     :description, true)
                 """
-            )
+            ),
+            {"description": description_by_name["Армани"]},
         )
 
     command.upgrade(config, "d2a100000006")
@@ -96,15 +113,17 @@ def test_catalog_description_migration_updates_25_and_preserves_edits(
                 )
             ).all()
         }
-        assert rows[2].description == "Авторское описание продавца для Класс Акт."
+        assert rows[2].description == seller_edit
         for vid in range(1, 26):
             row = rows[vid]
             assert row.description
+            assert row.price == Decimal("350.00")
+            if vid == 2:
+                continue
             assert "Справочное фото" not in row.description
             assert "Иллюстративное фото" not in row.description
             assert "https://" not in row.description
             assert "Цена указана за один срезанный стебель" not in row.description
-            assert row.price == Decimal("350.00")
         assert rows[1].original_name == "Bowl of Cream"
         for unconfirmed_id in (4, 7, 9, 16):
             assert rows[unconfirmed_id].original_name is None

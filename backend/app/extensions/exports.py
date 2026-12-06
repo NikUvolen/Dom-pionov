@@ -120,10 +120,13 @@ def report_value(key: str, value):
         },
         "kind": {"STEMS": "Поштучно", "CUSTOM": "Индивидуальный", "READY": "Готовый"},
         "status": {
+            "NEW": "Новый",
             "COMPLETED": "Выполнен",
             "CANCELLED": "Отменён",
             "CONFIRMED": "Подтверждён",
             "ASSEMBLING": "Сборка",
+            "READY": "Готов",
+            "IN_DELIVERY": "Доставляется",
             "AWAITING_PREPAYMENT": "Ожидает предоплаты",
         },
     }

@@ -18,6 +18,7 @@ from backend.app.models import User
 from .analytics_report import build_analytics
 from .models import ReportRun
 from .plan_actual_report import build_plan_actual
+from .report_document import document_context
 from .router import export_slot
 from .season_facts import IRKUTSK
 from .snapshot_exports import snapshot_pdf, snapshot_xlsx
@@ -131,6 +132,7 @@ def save_report(db: Session, *, owner_id: int, data, now: datetime):
     payload = jsonable_encoder(
         {
             **report,
+            **document_context(db, filters, report),
             "id": report_id,
             "type": data.type,
             "generated_at": now,
@@ -213,6 +215,7 @@ def export(
         if format == "pdf"
         else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
-            "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="report.{format}"'
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": f'{"inline" if inline else "attachment"}; filename="report.{format}"',
         },
     )

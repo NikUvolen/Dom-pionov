@@ -11,15 +11,20 @@ const favorites = useFavorites();
 const user = ref<User | null>(null);
 const route = useRoute();
 
+let authGeneration = 0;
 watch(
   () => route.fullPath,
   async () => {
+    const current = ++authGeneration;
+    let resolved: User | null = null;
     try {
-      user.value = await request('/auth/me');
+      resolved = await request('/auth/me');
     } catch {
-      user.value = null;
+      resolved = null;
     }
-    await favorites.syncForUser(user.value);
+    if (current !== authGeneration) return;
+    user.value = resolved;
+    await favorites.syncForUser(resolved);
   },
   { immediate: true },
 );

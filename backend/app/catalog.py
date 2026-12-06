@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -20,6 +21,25 @@ from .models import (
 )
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
+
+
+def _public_description(description: str | None) -> str:
+    # Seller text is kept as entered in storage. The old catalog import
+    # decorated the text with a price note and the reference photo credit.
+    text = re.sub(
+        r"^(?:Цветовая группа: [^.]+\.|Неизвестный сорт\.)\s*"
+        r"Цена указана за один срезанный стебель\.\s*",
+        "",
+        (description or "").strip(),
+    )
+    text = re.sub(
+        r"(?:Справочное фото сорта, не фото хозяйства\.|"
+        r"Иллюстративное фото пиона: не подтверждает сорт, внешний вид цветов может отличаться\.)"
+        r"\s*Фото: [^;]+; [^;]+; источник: https?://\S+",
+        "",
+        text,
+    )
+    return re.sub(r"https?://[^\s)<>]+", "", text).strip()
 
 
 def _stage_metrics(
@@ -109,7 +129,7 @@ def varieties(
                 "visualProfile": v.visual_profile,
                 "color": v.color,
                 "price": v.price,
-                "description": v.description,
+                "description": _public_description(v.description),
                 "photo_url": v.photo_url,
                 "active": v.active,
                 "shade": v.shade,

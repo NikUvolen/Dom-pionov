@@ -93,7 +93,7 @@ const materials = ref<Material[]>([]);
 const varieties = ref<Variety[]>([]);
 
 const packagingOptions = computed(() =>
-  materials.value.filter((m) => ['FILM', 'PAPER'].includes(m.kind)),
+  materials.value.filter((m) => ['FILM', 'PAPER'].includes(m.kind_code ?? m.kind)),
 );
 const availableInCatalog = computed(() =>
   varieties.value.filter((v) => v.available > 0),
@@ -403,7 +403,7 @@ function retryWithoutPackaging() {
         <div class="notice">
           <h2>Ваш вариант</h2>
           <p v-if="!result">
-            Заполните 6 шагов слева — мы подберём монобукет или авторский микс из сортов в наличии и покажем 3D-превью.
+            Заполните 6 шагов — мы подберём монобукет или авторский микс из сортов в наличии и покажем 3D-превью.
           </p>
 
           <template v-else-if="!activeCandidate">

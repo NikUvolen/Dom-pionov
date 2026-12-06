@@ -20,6 +20,8 @@ const bouquets = ref<
 >([]);
 const error = ref('');
 const loading = ref(true);
+const bouquetLoading = ref(true);
+const bouquetError = ref('');
 const search = ref('');
 const color = ref('');
 const available = ref(false);
@@ -52,38 +54,36 @@ const filtered = computed(() =>
 
 const colors = computed(() => [...new Set(varieties.value.map((v) => v.color).filter(Boolean))]);
 
+let requestVersion = 0;
 async function loadVarieties() {
+  const version = ++requestVersion;
+  loading.value = true;
+  error.value = '';
   const query = desiredDate.value
     ? `?desired_date=${encodeURIComponent(desiredDate.value)}`
     : '';
-  varieties.value = await request(`/catalog/varieties${query}`);
+  try {
+    const result = await request(`/catalog/varieties${query}`);
+    if (version === requestVersion) varieties.value = result;
+  } catch (e) {
+    if (version === requestVersion) error.value = (e as Error).message;
+  } finally {
+    if (version === requestVersion) loading.value = false;
+  }
 }
 
-onMounted(async () => {
-  try {
-    const [, bouquetRows] = await Promise.all([
-      loadVarieties(),
-      request('/catalog/bouquets'),
-    ]);
-    bouquets.value = bouquetRows;
-  } catch (e) {
-    error.value = (e as Error).message;
-  } finally {
-    loading.value = false;
-  }
+onMounted(() => {
+  void loadVarieties();
+  void request('/catalog/bouquets')
+    .then(rows => { bouquets.value = rows; })
+    .catch(e => { bouquetError.value = (e as Error).message; })
+    .finally(() => { bouquetLoading.value = false; });
 });
 
-watch(desiredDate, async () => {
-  if (loading.value) return;
-  error.value = '';
-  try {
-    await loadVarieties();
-  } catch (e) {
-    error.value = (e as Error).message;
-  }
-});
+watch(desiredDate, loadVarieties, {flush: 'sync'});
 
 function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity: number }) {
+  if (loading.value || error.value) return;
   cart.add({
     kind: 'STEMS',
     source: 'CATALOG',
@@ -121,10 +121,6 @@ function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity
       </button>
     </div>
 
-    <p v-if="loading" role="status">Загружаем каталог…</p>
-    <p v-else-if="error" class="error" role="alert">{{ error }}</p>
-
-    <template v-else>
       <div v-if="tab === 'flowers'">
         <p v-if="favorites.error" class="error" role="alert">{{ favorites.error }}</p>
         <p v-if="added" role="status" class="status-banner">
@@ -166,7 +162,9 @@ function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity
           </label>
         </div>
 
-        <p v-if="!filtered.length" class="empty">Подходящих сортов пока нет.</p>
+        <p v-if="loading" role="status">Загружаем каталог…</p>
+        <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-else-if="!filtered.length" class="empty">Подходящих сортов пока нет.</p>
         <div v-else class="product-grid variety-grid">
           <VarietyCard
             v-for="v in filtered"
@@ -180,7 +178,9 @@ function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity
       </div>
 
       <div v-else>
-        <p v-if="!bouquets.length" class="empty">Готовых букетов пока нет.</p>
+        <p v-if="bouquetLoading" role="status">Загружаем букеты…</p>
+        <p v-else-if="bouquetError" class="error" role="alert">{{ bouquetError }}</p>
+        <p v-else-if="!bouquets.length" class="empty">Готовых букетов пока нет.</p>
         <div v-else class="product-grid">
           <article v-for="b in bouquets" :key="b.id" class="product">
             <img v-if="b.photo_url" :src="b.photo_url" :alt="b.name" />
@@ -202,6 +202,5 @@ function addVariety(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity
           </article>
         </div>
       </div>
-    </template>
   </div>
 </template>

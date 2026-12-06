@@ -4,6 +4,8 @@ Revision ID: d2a100000006
 Revises: d2a100000005
 """
 
+from hashlib import sha256
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -152,20 +154,52 @@ UNCONFIRMED_ORIGINAL_NAMES = {
 }
 
 
+# SHA-256 of exact import descriptions from the 2026-12-02 catalog and the
+# variants with their reviewed photo captions. A seller can edit any part of
+# the old text; partial matches must never authorize replacing the whole field.
+INITIAL_DESCRIPTIONS = {
+    "1abbcffee3c8a21fdb2e0b633b54b6d4ac6f14e7347dcccfd51ec74f51bf9376",
+    "25a64c92c90aa8322d6f47b07a522a355d7d20a6847698f067358757e06343ca",
+    "35fbbfe161b604a54da5e8e9b3534705d85a9200359503d28db1b24024abec38",
+    "424d8b28021635346664755df11f96c9b8cabb47473290d2dd7756a51684fcdf",
+    "48f3f138fcbb38b9551f2a617955708f7e0f8099b7e21669de0db075b437d065",
+    "53992e1fee4d0963657150b468bb2ce7a6763cbc9a04a8bbdc98b0a3341e4d1f",
+    "646ffccfaa6f26f3218e97b930d490ddc8219f3e577ba84839f2b0b37df8ce0d",
+    "65663c4d4b1b5abd36f3bc8cf0610784707187aa40b66186a5377f3fd125b575",
+    "6afcd0ddf665068b782cc4ff3bd65c638b435b2e5f84891336d1f5e9041aeb62",
+    "6d19b24ccc1379d5ecd84a2ebce7b8a37ab708722f12f9075d8b1a33185a85b7",
+    "715db87bcd2c81371b79c6806f12cfca466a8af868b423280c684ee4ae2ec39d",
+    "744b242e90b3c2029724ddaf8e436a29d7f4959967c327b5e5b75bec927b32ac",
+    "764a2ced61e6329b262a1c739bc6c12788ca507bf9b1323548ebfc973b24b3c6",
+    "7788b59f1efeb355b707d2d9b84c6e883b3d2227dfbb73b198054e7bdeb20e04",
+    "7b4296d8867423db2025a3c262f13edda643e78fdee86da353cd3763b436304c",
+    "7cb6179169feb6619a971485ac5be4589573e3da143d86bfa5330fcad47c9156",
+    "8627d970965ad2bead91e722171f655aa42e222315445129179f9e526ae4fcbe",
+    "8cc2af2793d3be15bfeca4d8f9758d4224ce6eaeeb5c467d1d7104d3566bf516",
+    "9eecbdbca39e706d0416cbf73e87de4024c241c3c9b8a45c467435753bbbe386",
+    "a7baa9e6352ee530afcb174bc6c711c1bc4cddfe98eb2832f460c2e854cf8c3e",
+    "aafb08eab42a6e446a991a9ee09a3586d680e927751f4fc6d14e83e2ee80f476",
+    "b46eded156d3f82c4d7b6a5f87ec8abf8526a714cc8d5b9cbc2222220963bc4f",
+    "b5d7654f2b0e3ee2c6035eb044cfefe89d58d8dfad14caa6063ec05c43009288",
+    "c511603091ce4ea17250cd460f83bdba4673937253e4b5aef533d1388d8bad1b",
+    "c5d2b1c6a379318588df091a4e9c48eea9df7b1a2f9913315a9b1f1045e3769b",
+    "d01d65ed31ceb668cdc7f74b28a6e530919de2621648169fce67a4e877119673",
+    "d028a37671fd796c424955b4494b2c918600d1b663b8576cd1f9b31d2b4fb3cf",
+    "d19d8659d31f46bb5da99173db07c90d1ac86bf92c32887d22f7fbfaec583ca8",
+    "d2a751358d61bfb918c9fc37e4fc472f37b9d93763153a68bb7922b4b82b7bf3",
+    "d672e6805198173831a98b1319ed3fa65a9e98babe054913ba73fd2bd66211cf",
+    "d9ff76814e672698e08452e924955348fb47bcbe6667d427f7190dd40b450857",
+    "da50643664a71312c9d5257292f784fd2bda2c9eae0f1e2ed4c1720b11409110",
+    "da5adcb8f018db44d7d4d28731f84bee19eab423001502e0a0279aa218b55b98",
+    "e26fdede7f2bcab10b19a2f85e8761a28b61eb0d1389ff467b8c8d3cb4917b0b",
+    "e336e23d8a1fc0bb0a442d8237ee28b97ce56b5ae7c5c198eed534672838bbec",
+    "f4f4fb8f6fa7c0064a31e1105b2653c5ebf765ef3fff2e3cabf30fc6dbe24438",
+}
+
+
 def _is_initial_description(description: str | None) -> bool:
     text = (description or "").strip()
-    if not text:
-        return True
-    if text.startswith("Цветовая группа:") and (
-        "Цена указана за один срезанный стебель." in text
-        or "Справочное фото сорта" in text
-        or "Иллюстративное фото пиона:" in text
-    ):
-        return True
-    return text.startswith("Неизвестный сорт.") and (
-        "Цена указана за один срезанный стебель." in text
-        or "Иллюстративное фото пиона:" in text
-    )
+    return not text or sha256(text.encode()).hexdigest() in INITIAL_DESCRIPTIONS
 
 
 def _resolve_profile_id(row, alias_map: dict[str, str]) -> str | None:
