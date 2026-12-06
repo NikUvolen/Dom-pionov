@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Date,
     DateTime,
@@ -132,3 +133,13 @@ class TelegramDraft(Base):
     payload: Mapped[str] = mapped_column(Text)
     quoted_total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ReportRun(Base):
+    __tablename__ = "report_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey(User.id, ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    payload: Mapped[dict] = mapped_column(JSON)

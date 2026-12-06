@@ -11,8 +11,8 @@ def validate_rows(rows: list[dict]) -> list[dict]:
     result = []
     for row in rows:
         source_id, variety = (
-            str(row.get("source_id", "")).strip(),
-            str(row.get("variety", "")).strip(),
+            str(row.get("source_id") or "").strip(),
+            str(row.get("variety") or "").strip(),
         )
         quantity = row.get("quantity")
         if (
@@ -20,7 +20,9 @@ def validate_rows(rows: list[dict]) -> list[dict]:
             or not variety
             or isinstance(quantity, bool)
             or not isinstance(quantity, int)
-            or quantity <= 0
+            or not 1 <= quantity <= 2147483647
+            or len(source_id) > 200
+            or len(variety) > 200
         ):
             raise ValueError(
                 "Для каждой строки укажите идентификатор, товар и положительное количество"
@@ -30,9 +32,13 @@ def validate_rows(rows: list[dict]) -> list[dict]:
             amount = (
                 Decimal(str(row["amount"])) if row.get("amount") is not None else None
             )
-            if amount is not None and (not amount.is_finite() or amount < 0):
+            if amount is not None and (
+                not amount.is_finite()
+                or not 0 <= amount < Decimal("1e10")
+                or amount != amount.quantize(Decimal(".01"))
+            ):
                 raise ValueError("Некорректная сумма")
-        except (ValueError, InvalidOperation) as exc:
+        except (ValueError, InvalidOperation, TypeError) as exc:
             raise ValueError("Некорректная дата или сумма") from exc
         result.append(
             {
@@ -49,7 +55,8 @@ def validate_rows(rows: list[dict]) -> list[dict]:
 
 
 def import_rows(db: Session, source: str, rows: list[dict]) -> int:
-    if not source.strip():
+    source = source.strip()
+    if not source:
         raise ValueError("Укажите источник")
     valid = validate_rows(rows)
     existing = {

@@ -371,6 +371,7 @@ def test_forecast_harvest_moves_reserved_quantity_to_batch():
     from datetime import timedelta
 
     from backend.app.admin import add_batch
+    from backend.app.extensions.analytics_operations import preorder_recommendation_rows
     from backend.app.models import HarvestForecast
     from backend.app.schemas import BatchInput
 
@@ -437,6 +438,10 @@ def test_forecast_harvest_moves_reserved_quantity_to_batch():
         assert (forecast.quantity, forecast.reserved) == (10, 0)
         assert (batch.stock, batch.reserved) == (20, 20)
         assert order.resource_status == "ALLOCATED"
+        assert order.preordered is True
+        report = preorder_recommendation_rows(db, {"start": today, "end": today})
+        assert [row["order_id"] for row in report] == [order.id]
+        assert report[0]["type"] == "Предзаказ"
     engine.dispose()
 
 

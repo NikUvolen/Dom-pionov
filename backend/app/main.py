@@ -50,3 +50,10 @@ app.include_router(notification_preferences_router, prefix="/api/v1")
 from .planning import router as planning_router
 
 app.include_router(planning_router, prefix="/api/v1")
+
+
+from .extensions.archive import router as archive_router
+from .extensions.report_runs import router as report_runs_router
+
+app.include_router(archive_router, prefix="/api/v1")
+app.include_router(report_runs_router, prefix="/api/v1")

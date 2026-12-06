@@ -244,6 +244,7 @@ class Order(Base):
     request_hash: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(30), default="NEW", index=True)
     resource_status: Mapped[str] = mapped_column(String(30), default="ALLOCATED")
+    preordered: Mapped[bool | None]
     channel: Mapped[str] = mapped_column(String(20), default="WEB")
     fulfillment: Mapped[str] = mapped_column(String(20))
     desired_date: Mapped[date] = mapped_column(Date)

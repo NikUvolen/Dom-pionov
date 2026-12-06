@@ -361,6 +361,7 @@ def create_order(
         request_hash=digest,
         status="AWAITING_PREPAYMENT" if quote["prepayment_required"] else "CONFIRMED",
         resource_status="ALLOCATED",
+        preordered=False,
         channel=channel,
         fulfillment=data.fulfillment,
         desired_date=data.desired_date,
@@ -507,6 +508,7 @@ def allocate_composition(
                         )
                     )
                     order.resource_status = "FORECAST_RESERVED"
+                    order.preordered = True
                 if not left:
                     break
         if left:

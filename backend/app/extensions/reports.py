@@ -45,6 +45,7 @@ def build_report(
     plot_id=None,
     plan_id=None,
     version=None,
+    subtract_returns=True,
 ):
     """Aggregate persisted rows; unsupported attribution is returned as unknown."""
     from collections import defaultdict
@@ -237,7 +238,11 @@ def build_report(
     if len(item_rows) > 50000:
         raise ValueError("Слишком много строк состава: сузьте период")
     all_item_rows = item_rows
-    returns = db.scalars(select(SalesReturn).where(SalesReturn.order_id.in_(ids))).all()
+    returns = (
+        db.scalars(select(SalesReturn).where(SalesReturn.order_id.in_(ids))).all()
+        if subtract_returns
+        else []
+    )
     returned_by_flower = defaultdict(lambda: [0, Decimal(0)])
     returned_by_order = defaultdict(Decimal)
     for ret in returns:
@@ -647,6 +652,8 @@ def build_report(
                 "consumed": str(consumed),
                 "adjustment": str(adjustment),
                 "closing": str(closing),
+                "reserved": str(material.reserved),
+                "available": str(material.stock - material.reserved),
                 "unit_cost": str(material.unit_cost),
                 "spent": str(spent),
             }
