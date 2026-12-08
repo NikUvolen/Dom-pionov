@@ -100,6 +100,21 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+  polling:
+    <<: *backend
+    environment:
+      <<: *app-env
+      DB_POOL_SIZE: 1
+      DB_MAX_OVERFLOW: 0
+    profiles: [polling]
+    mem_limit: 256m
+    cpus: 0.25
+    command: [uv, run, --frozen, python, -m, backend.app.extensions.polling]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
   web:
     mem_limit: 128m
     cpus: 0.15
