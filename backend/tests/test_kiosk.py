@@ -6,7 +6,7 @@ from sqlalchemy import inspect, select
 
 from backend.app.auth import telegram_begin, telegram_contact
 from backend.app.db import SessionLocal, engine
-from backend.app.models import CutBatch, MaterialMovement, User
+from backend.app.models import Customer, CutBatch, MaterialMovement, User
 
 
 def post(c, path, data):
@@ -129,6 +129,61 @@ def test_owner_auth_and_csrf(client):
             "/api/v1/admin/plots", json={"code": "1", "name": "Площадка"}
         ).status_code
         == 403
+    )
+
+
+def test_buyer_phone_registration_and_login(client):
+    r = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "  Анна  Петрова ",
+            "phone": "+7 (999) 000-00-02",
+            "password": "buyer-pass",
+        },
+    )
+    assert r.status_code == 200, r.text
+    buyer = r.json()
+    assert buyer["role"] == "BUYER" and buyer["name"] == "Анна Петрова"
+    assert client.get("/api/v1/auth/me").json()["phone"] == "+79990000002"
+    with SessionLocal() as db:
+        customer = db.scalar(select(Customer).where(Customer.phone == "+79990000002"))
+        assert customer and customer.user_id == buyer["id"]
+    client.cookies.clear()
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"phone": "+79990000002", "password": "bad"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"phone": "+79990000002", "password": "buyer-pass"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Другая",
+                "phone": "+79990000002",
+                "password": "buyer-pass",
+            },
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Новый",
+                "phone": "+79990000003",
+                "password": "short",
+            },
+        ).status_code
+        == 422
     )
 
 

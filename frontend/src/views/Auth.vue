@@ -8,10 +8,52 @@ const phone = ref(""),
   error = ref(""),
   telegramError = ref(""),
   busy = ref(false),
-  waiting = ref(false);
+  waiting = ref(false),
+  buyerMode = ref<"login" | "register">("login"),
+  buyerName = ref(""),
+  buyerPhone = ref(""),
+  buyerPassword = ref(""),
+  buyerError = ref(""),
+  buyerBusy = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 const telegramUrl = ref("");
+async function buyerSubmit() {
+  buyerError.value = "";
+  buyerBusy.value = true;
+  try {
+    const result =
+      buyerMode.value === "login"
+        ? await request("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+              phone: buyerPhone.value,
+              password: buyerPassword.value,
+            }),
+          })
+        : await request("/auth/register", {
+            method: "POST",
+            body: JSON.stringify({
+              name: buyerName.value,
+              phone: buyerPhone.value,
+              password: buyerPassword.value,
+            }),
+          });
+    await router.push(result.role === "SELLER" ? "/admin" : "/account");
+  } catch (e) {
+    const failed = e as Error & { status?: number };
+    buyerError.value =
+      buyerMode.value === "login" && failed.status === 401
+        ? "Неверный номер телефона или пароль"
+        : failed.message;
+  } finally {
+    buyerBusy.value = false;
+  }
+}
+function switchBuyerMode() {
+  buyerMode.value = buyerMode.value === "login" ? "register" : "login";
+  buyerError.value = "";
+}
 async function submit() {
   error.value = "";
   busy.value = true;
@@ -80,9 +122,74 @@ onBeforeUnmount(() => {
       <section class="auth-card">
         <span class="auth-number">01</span>
         <h2>Покупателям</h2>
-        <p>Войдите через Telegram и подтвердите номер телефона в боте.</p>
+        <p v-if="buyerMode === 'login'" class="auth-lead">
+          Войдите по номеру телефона и паролю или через Telegram.
+        </p>
+        <p v-else class="auth-lead">
+          Создайте учётную запись. Номер телефона и пароль понадобятся для
+          входа и оформления заказов.
+        </p>
+        <form
+          v-if="buyerMode === 'login'"
+          class="form-stack"
+          @submit.prevent="buyerSubmit"
+        >
+          <label
+            >Телефон<input
+              v-model="buyerPhone"
+              type="tel"
+              autocomplete="tel"
+              placeholder="+7"
+              required /></label
+          ><label
+            >Пароль<input
+              v-model="buyerPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <p v-if="buyerError" role="alert" class="error">{{ buyerError }}</p>
+          <button class="button" :disabled="buyerBusy">
+            {{ buyerBusy ? "Проверяем…" : "Войти" }}
+          </button>
+        </form>
+        <form v-else class="form-stack" @submit.prevent="buyerSubmit">
+          <label
+            >Имя<input
+              v-model="buyerName"
+              autocomplete="name"
+              required /></label
+          ><label
+            >Телефон<input
+              v-model="buyerPhone"
+              type="tel"
+              autocomplete="tel"
+              placeholder="+7"
+              required /></label
+          ><label
+            >Пароль<input
+              v-model="buyerPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required /></label
+          >
+          <p class="auth-hint">Не менее 8 символов.</p>
+          <p v-if="buyerError" role="alert" class="error">{{ buyerError }}</p>
+          <button class="button" :disabled="buyerBusy">
+            {{ buyerBusy ? "Создаём…" : "Зарегистрироваться" }}
+          </button>
+        </form>
+        <button class="auth-switch" type="button" @click="switchBuyerMode">
+          {{
+            buyerMode === "login"
+              ? "Зарегистрироваться по телефону"
+              : "У меня уже есть пароль"
+          }}
+        </button>
+        <p class="auth-sep"><span>или</span></p>
         <button
-          class="button"
+          class="button secondary"
           type="button"
           :disabled="waiting"
           @click="startTelegram"
@@ -109,7 +216,9 @@ onBeforeUnmount(() => {
       <section class="auth-card">
         <span class="auth-number">02</span>
         <h2>Владельцу хозяйства</h2>
-        <p>Используйте номер телефона и пароль своей учётной записи.</p>
+        <p class="auth-lead">
+          Используйте номер телефона и пароль своей учётной записи.
+        </p>
         <form class="form-stack" @submit.prevent="submit">
           <label
             >Телефон<input
@@ -165,8 +274,43 @@ onBeforeUnmount(() => {
 .auth-card h2 {
   margin-top: 8px;
 }
-.auth-card > p {
+.auth-card > .auth-lead {
   min-height: 3em;
+}
+.auth-hint {
+  margin: -0.25rem 0 0;
+  color: #8b7a72;
+  font-size: 0.85rem;
+}
+.auth-switch {
+  display: block;
+  width: 100%;
+  margin-top: 0.9rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #a34d69;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: center;
+  cursor: pointer;
+}
+.auth-sep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1.1rem 0 0;
+  color: #b09c94;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.auth-sep::before,
+.auth-sep::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e8dedc;
 }
 .auth-number {
   color: #bd8697;

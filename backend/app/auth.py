@@ -132,6 +132,60 @@ class Login(BaseModel):
     password: str
 
 
+class Register(BaseModel):
+    name: str
+    phone: str
+    password: str
+
+
+MIN_BUYER_PASSWORD = 8
+
+
+@router.post("/register")
+def register(
+    data: Register, request: Request, response: Response, db: Session = Depends(get_db)
+):
+    key = request.client.host if request.client else "unknown"
+    with _lock:
+        now = time.time()
+        tries = [v for v in _attempts.get(key, []) if v > now - 900]
+        if len(tries) >= 10:
+            raise HTTPException(429, "Слишком много попыток. Попробуйте позже")
+        tries.append(now)
+        _attempts[key] = tries
+    phone = normalize_phone(data.phone)
+    name = " ".join(data.name.split())
+    if not name:
+        raise HTTPException(422, "Укажите имя")
+    if len(name) > 200:
+        raise HTTPException(422, "Имя слишком длинное")
+    if len(data.password) < MIN_BUYER_PASSWORD:
+        raise HTTPException(
+            422, f"Пароль должен содержать не менее {MIN_BUYER_PASSWORD} символов"
+        )
+    if db.scalar(select(User).where(User.phone == phone)):
+        raise HTTPException(409, "Этот номер телефона уже зарегистрирован")
+    user = User(
+        phone=phone,
+        name=name,
+        role="BUYER",
+        password_hash=passwords.hash(data.password),
+        telegram_id=None,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    customer = db.scalar(select(Customer).where(Customer.phone == phone))
+    if customer and customer.user_id is None:
+        customer.user_id = user.id
+    elif not customer:
+        db.add(Customer(user_id=user.id, name=name, phone=phone))
+    db.commit()
+    with _lock:
+        _attempts.pop(key, None)
+    return issue(response, db, user)
+
+
 @router.post("/login")
 def login(
     data: Login, request: Request, response: Response, db: Session = Depends(get_db)
@@ -148,11 +202,7 @@ def login(
         phone = normalize_phone(data.phone)
     except HTTPException:
         raise HTTPException(401, "Неверный номер телефона или пароль") from None
-    user = db.scalar(
-        select(User).where(
-            User.phone == phone, User.role == "SELLER", User.is_active.is_(True)
-        )
-    )
+    user = db.scalar(select(User).where(User.phone == phone, User.is_active.is_(True)))
     if (
         not user
         or not user.password_hash
