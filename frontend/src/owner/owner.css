@@ -302,6 +302,51 @@
   pointer-events: none;
   user-select: none;
 }
+.owner-map-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.owner-map-overlay polygon,
+.owner-map-overlay polyline {
+  fill: #a8506d1f;
+  stroke: #a8506d;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+.owner-map-overlay polygon {
+  stroke-dasharray: none;
+}
+.owner .map-scroll.owner-plot-scroll {
+  max-height: 430px;
+}
+.owner-plot-point {
+  position: absolute;
+  z-index: 3;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #a8506d;
+  box-shadow: 0 1px 4px #3c263340;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.owner-plot-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+.owner-plot-tools .owner-muted {
+  margin-right: auto;
+}
 .owner-bush {
   position: absolute;
   transform: translate(-50%, -50%);

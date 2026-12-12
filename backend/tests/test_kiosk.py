@@ -187,6 +187,80 @@ def test_buyer_phone_registration_and_login(client):
     )
 
 
+def test_plot_outline_assigns_new_bush(client):
+    login(client)
+    first = post(
+        client,
+        "/admin/plots",
+        {
+            "name": "Грядка у дома",
+            "points": [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]],
+        },
+    )
+    assert first["points"] == [
+        [0.1, 0.1],
+        [0.4, 0.1],
+        [0.4, 0.4],
+        [0.1, 0.4],
+    ]
+    second = post(
+        client,
+        "/admin/plots",
+        {
+            "name": "Теплица",
+            "points": [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9], [0.6, 0.9]],
+        },
+    )
+    empty = post(client, "/admin/plots", {"name": "Без контура"})
+    assert (
+        client.post(
+            "/api/v1/admin/plots",
+            json={"name": "Слишком мало", "points": [[0.1, 0.1], [0.2, 0.2]]},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/admin/plots",
+            json={
+                "name": "За картой",
+                "points": [[0.1, 0.1], [1.2, 0.2], [0.3, 0.4]],
+            },
+        ).status_code
+        == 422
+    )
+    variety = post(
+        client,
+        "/admin/varieties",
+        {
+            "code": "P1",
+            "name": "Пион",
+            "color_group": "Розовый",
+            "unit_price": "100",
+            "priority": False,
+            "active": True,
+        },
+    )
+    bush = post(
+        client,
+        "/admin/bushes",
+        {
+            "code": "B1",
+            "plot_id": empty["id"],
+            "variety_id": variety["id"],
+            "x_norm": 0.2,
+            "y_norm": 0.2,
+            "is_active": True,
+        },
+    )
+    assert bush["plot_id"] == first["id"]
+    moved = client.patch(
+        f"/api/v1/admin/bushes/{bush['id']}",
+        json={"x_norm": 0.7, "y_norm": 0.7},
+    )
+    assert moved.status_code == 200 and moved.json()["plot_id"] == second["id"]
+
+
 def test_order_stock_fifo_and_cancel(client):
     v, m = data(client)
     made = post(client, "/orders", order(v, m))

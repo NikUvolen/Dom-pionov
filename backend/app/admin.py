@@ -371,7 +371,65 @@ WRITABLE = {
 }
 
 
+def normalize_polygon(value):
+    if value in (None, [], ()):
+        return None
+    if not isinstance(value, list) or not 3 <= len(value) <= 200:
+        raise HTTPException(422, "Отметьте на карте минимум три точки участка")
+    points = []
+    for point in value:
+        if not isinstance(point, (list, tuple)) or len(point) != 2:
+            raise HTTPException(422, "Проверьте контур участка")
+        try:
+            x, y = float(point[0]), float(point[1])
+        except TypeError, ValueError:
+            raise HTTPException(422, "Проверьте контур участка") from None
+        if not (0 <= x <= 1 and 0 <= y <= 1):
+            raise HTTPException(422, "Контур участка выходит за границы карты")
+        points.append([round(x, 6), round(y, 6)])
+    return points
+
+
+def polygon_area(points):
+    return (
+        abs(
+            sum(
+                points[i][0] * points[(i + 1) % len(points)][1]
+                - points[(i + 1) % len(points)][0] * points[i][1]
+                for i in range(len(points))
+            )
+        )
+        / 2
+    )
+
+
+def point_in_polygon(x, y, points):
+    inside = False
+    j = len(points) - 1
+    for i, (xi, yi) in enumerate(points):
+        xj, yj = points[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def plot_at(db, x, y):
+    try:
+        x, y = float(x), float(y)
+    except TypeError, ValueError:
+        return None
+    matches = [
+        plot
+        for plot in db.scalars(select(Plot))
+        if plot.points and len(plot.points) >= 3 and point_in_polygon(x, y, plot.points)
+    ]
+    return min(matches, key=lambda plot: polygon_area(plot.points)) if matches else None
+
+
 def validate_resource(db, resource, vals, obj=None):
+    if resource == "plots" and "points" in vals:
+        vals["points"] = normalize_polygon(vals["points"])
     if resource == "bushes":
         year = vals.get("planted_year")
         if year is not None and (
@@ -517,6 +575,10 @@ def add(resource: str, data: dict[str, Any], db: Session = Depends(get_db)):
             num += 1
         vals["code"] = f"{prefix}{num:03}"
     validate_resource(db, resource, vals)
+    if resource == "bushes" and vals.get("is_active", True):
+        plot = plot_at(db, vals.get("x_norm"), vals.get("y_norm"))
+        if plot:
+            vals["plot_id"] = plot.id
     try:
         obj = model(**vals)
         db.add(obj)
@@ -544,6 +606,14 @@ def patch(resource: str, id: int, data: dict[str, Any], db: Session = Depends(ge
         for k, v in data.items():
             if k in WRITABLE[resource]:
                 setattr(obj, k, v)
+        if resource == "bushes" and obj.is_active:
+            plot = plot_at(
+                db,
+                data.get("x_norm", obj.x_norm),
+                data.get("y_norm", obj.y_norm),
+            )
+            if plot:
+                obj.plot_id = plot.id
         if resource == "templates":
             apply_template(db, obj, data)
         commit(db)

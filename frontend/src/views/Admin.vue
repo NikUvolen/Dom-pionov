@@ -114,6 +114,71 @@ function pname(id: any) {
   const p = entity("plots", id);
   return p?.name || p?.code || "—";
 }
+function plotPolygon(value: any): number[][] {
+  return Array.isArray(value)
+    ? value.filter(
+        (point: any) =>
+          Array.isArray(point) &&
+          point.length === 2 &&
+          Number.isFinite(Number(point[0])) &&
+          Number.isFinite(Number(point[1])),
+      )
+    : [];
+}
+function polygonArea(points: number[][]) {
+  return (
+    Math.abs(
+      points.reduce((sum, point, index) => {
+        const next = points[(index + 1) % points.length];
+        return sum + point[0] * next[1] - next[0] * point[1];
+      }, 0),
+    ) / 2
+  );
+}
+function pointInPlot(x: number, y: number, points: number[][]) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if (
+      (yi > y) !== (yj > y) &&
+      x < ((xj - xi) * (y - yi)) / (yj - yi) + xi
+    )
+      inside = !inside;
+  }
+  return inside;
+}
+function plotAt(x: number, y: number) {
+  return (
+    state.value.plots
+      .map((p: Row) => ({ plot: p, points: plotPolygon(p.points) }))
+      .filter(
+        (item: Row) =>
+          item.points.length >= 3 && pointInPlot(x, y, item.points),
+      )
+      .sort(
+        (a: Row, b: Row) => polygonArea(a.points) - polygonArea(b.points),
+      )[0]?.plot || null
+  );
+}
+function svgPoints(points: number[][]) {
+  return points.map((point) => point.join(",")).join(" ");
+}
+function plotClick(event: MouseEvent) {
+  const points = plotPolygon(form.points);
+  if (points.length >= 200) return;
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  form.points = [
+    ...points,
+    [
+      Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
+      Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
+    ],
+  ];
+}
+function undoPlotPoint() {
+  form.points = plotPolygon(form.points).slice(0, -1);
+}
 function mname(id: any) {
   return entity("materials", id)?.name || "—";
 }
@@ -170,6 +235,7 @@ function open(kind: string, row?: Row) {
               materials: [],
             },
             loyalty: { min_orders: 1, discount_percent: 0 },
+            plot: { name: "", points: [] },
             manual: {
               recipient_name: "",
               recipient_phone: "",
@@ -361,16 +427,22 @@ function mapClick(event: MouseEvent) {
     x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
     y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
   };
+  const plot = plotAt(position.value.x, position.value.y);
   if (moving.value && selected.value) {
     Object.assign(selected.value, {
       x_norm: position.value.x,
       y_norm: position.value.y,
+      plot_id: plot?.id ?? selected.value.plot_id,
     });
     moving.value = false;
     message.value = "Выбрано новое место. Сохраните куст.";
   } else {
     selected.value = null;
     open("plant");
+    if (plot) {
+      form.plot_id = plot.id;
+      message.value = `Участок: ${plot.name}`;
+    }
   }
 }
 async function saveBush() {
@@ -750,7 +822,7 @@ onMounted(() => {
                   {{
                     moving
                       ? "Выберите новое место на карте"
-                      : "Нажмите на куст или выберите свободное место для посадки"
+                      : "Нажмите на куст или на свободное место внутри участка"
                   }}
                 </p>
                 <div class="map-scroll">
@@ -761,6 +833,20 @@ onMounted(() => {
                       alt="План сада"
                       draggable="false"
                     />
+                    <svg
+                      class="owner-map-overlay"
+                      viewBox="0 0 1 1"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <polygon
+                        v-for="p in state.plots.filter(
+                          (x: Row) => plotPolygon(x.points).length >= 3,
+                        )"
+                        :key="`plot-${p.id}`"
+                        :points="svgPoints(plotPolygon(p.points))"
+                      />
+                    </svg>
                     <button
                       v-for="b in state.bushes.filter((x: Row) => x.is_active)"
                       :key="b.id"
@@ -2082,7 +2168,74 @@ onMounted(() => {
         >
           <label class="wide"
             >Название участка<input v-model="form.name" required /></label
-          ><button class="owner-button">Сохранить</button>
+          >
+          <div class="wide">
+            <p class="owner-muted">
+              Нажмите на карту, чтобы отметить углы участка. Контур замыкается
+              автоматически; нужно не меньше трёх точек.
+            </p>
+            <div class="map-scroll owner-plot-scroll">
+              <div class="owner-map owner-plot-map" @click="plotClick">
+                <img
+                  class="owner-map-image"
+                  src="/assets/garden-map.webp"
+                  alt="План сада"
+                  draggable="false"
+                />
+                <svg
+                  class="owner-map-overlay"
+                  viewBox="0 0 1 1"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <polygon
+                    v-if="plotPolygon(form.points).length >= 3"
+                    :points="svgPoints(plotPolygon(form.points))"
+                  />
+                  <polyline
+                    v-else-if="plotPolygon(form.points).length"
+                    :points="svgPoints(plotPolygon(form.points))"
+                  />
+                </svg>
+                <span
+                  v-for="(point, i) in plotPolygon(form.points)"
+                  :key="i"
+                  class="owner-plot-point"
+                  :style="{
+                    left: `${point[0] * 100}%`,
+                    top: `${point[1] * 100}%`,
+                  }"
+                ></span>
+              </div>
+            </div>
+            <div class="owner-plot-tools">
+              <span class="owner-muted"
+                >Точек: {{ plotPolygon(form.points).length }} · минимум
+                три</span
+              >
+              <button
+                type="button"
+                class="owner-link"
+                :disabled="!plotPolygon(form.points).length"
+                @click="undoPlotPoint"
+              >
+                Убрать точку</button
+              ><button
+                type="button"
+                class="owner-link"
+                :disabled="!plotPolygon(form.points).length"
+                @click="form.points = []"
+              >
+                Очистить
+              </button>
+            </div>
+          </div>
+          <button
+            class="owner-button"
+            :disabled="busy || plotPolygon(form.points).length < 3"
+          >
+            Сохранить
+          </button>
         </form>
         <form
           v-else-if="modal === 'opening'"
