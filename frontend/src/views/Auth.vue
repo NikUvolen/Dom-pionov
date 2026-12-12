@@ -3,74 +3,49 @@ import { onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
 import { request } from "../api.mjs";
 const router = useRouter();
-const phone = ref(""),
+const mode = ref<"login" | "register">("login"),
+  name = ref(""),
+  phone = ref(""),
   password = ref(""),
   error = ref(""),
   telegramError = ref(""),
   busy = ref(false),
-  waiting = ref(false),
-  buyerMode = ref<"login" | "register">("login"),
-  buyerName = ref(""),
-  buyerPhone = ref(""),
-  buyerPassword = ref(""),
-  buyerError = ref(""),
-  buyerBusy = ref(false);
+  waiting = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 const telegramUrl = ref("");
-async function buyerSubmit() {
-  buyerError.value = "";
-  buyerBusy.value = true;
+async function submit() {
+  error.value = "";
+  busy.value = true;
   try {
     const result =
-      buyerMode.value === "login"
+      mode.value === "login"
         ? await request("/auth/login", {
             method: "POST",
-            body: JSON.stringify({
-              phone: buyerPhone.value,
-              password: buyerPassword.value,
-            }),
+            body: JSON.stringify({ phone: phone.value, password: password.value }),
           })
         : await request("/auth/register", {
             method: "POST",
             body: JSON.stringify({
-              name: buyerName.value,
-              phone: buyerPhone.value,
-              password: buyerPassword.value,
+              name: name.value,
+              phone: phone.value,
+              password: password.value,
             }),
           });
     await router.push(result.role === "SELLER" ? "/admin" : "/account");
   } catch (e) {
     const failed = e as Error & { status?: number };
-    buyerError.value =
-      buyerMode.value === "login" && failed.status === 401
+    error.value =
+      mode.value === "login" && failed.status === 401
         ? "Неверный номер телефона или пароль"
         : failed.message;
   } finally {
-    buyerBusy.value = false;
-  }
-}
-function switchBuyerMode() {
-  buyerMode.value = buyerMode.value === "login" ? "register" : "login";
-  buyerError.value = "";
-}
-async function submit() {
-  error.value = "";
-  busy.value = true;
-  try {
-    await request("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ phone: phone.value, password: password.value }),
-    });
-    await router.push("/admin");
-  } catch (e) {
-    error.value =
-      (e as Error & { status?: number }).status === 401
-        ? "Неверный номер телефона или пароль"
-        : (e as Error).message;
-  } finally {
     busy.value = false;
   }
+}
+function switchMode() {
+  mode.value = mode.value === "login" ? "register" : "login";
+  error.value = "";
 }
 async function startTelegram() {
   telegramError.value = "";
@@ -118,134 +93,89 @@ onBeforeUnmount(() => {
       <h1>Рады вас видеть</h1>
       <p>Войдите, чтобы оформить заказ и следить за его готовностью.</p>
     </div>
-    <div class="auth-grid">
-      <section class="auth-card">
-        <span class="auth-number">01</span>
-        <h2>Покупателям</h2>
-        <p v-if="buyerMode === 'login'" class="auth-lead">
-          Войдите по номеру телефона и паролю или через Telegram.
+    <section class="auth-card">
+      <span class="auth-number">Личный кабинет</span>
+      <h2>{{ mode === "login" ? "Вход" : "Регистрация покупателя" }}</h2>
+      <p class="auth-lead">
+        {{
+          mode === "login"
+            ? "Одна форма для покупателей и владельца хозяйства: введите номер телефона и пароль."
+            : "Укажите имя, номер телефона и пароль не короче восьми символов."
+        }}
+      </p>
+      <form class="form-stack" @submit.prevent="submit">
+        <label v-if="mode === 'register'"
+          >Имя<input
+            v-model="name"
+            autocomplete="name"
+            required /></label
+        ><label
+          >Телефон<input
+            v-model="phone"
+            type="tel"
+            autocomplete="tel"
+            placeholder="+7"
+            required /></label
+        ><label
+          >Пароль<input
+            v-model="password"
+            type="password"
+            :autocomplete="
+              mode === 'login' ? 'current-password' : 'new-password'
+            "
+            :minlength="mode === 'register' ? 8 : undefined"
+            required
+        /></label>
+        <p v-if="mode === 'register'" class="auth-hint">
+          Не менее 8 символов.
         </p>
-        <p v-else class="auth-lead">
-          Создайте учётную запись. Номер телефона и пароль понадобятся для
-          входа и оформления заказов.
-        </p>
-        <form
-          v-if="buyerMode === 'login'"
-          class="form-stack"
-          @submit.prevent="buyerSubmit"
-        >
-          <label
-            >Телефон<input
-              v-model="buyerPhone"
-              type="tel"
-              autocomplete="tel"
-              placeholder="+7"
-              required /></label
-          ><label
-            >Пароль<input
-              v-model="buyerPassword"
-              type="password"
-              autocomplete="current-password"
-              required
-          /></label>
-          <p v-if="buyerError" role="alert" class="error">{{ buyerError }}</p>
-          <button class="button" :disabled="buyerBusy">
-            {{ buyerBusy ? "Проверяем…" : "Войти" }}
-          </button>
-        </form>
-        <form v-else class="form-stack" @submit.prevent="buyerSubmit">
-          <label
-            >Имя<input
-              v-model="buyerName"
-              autocomplete="name"
-              required /></label
-          ><label
-            >Телефон<input
-              v-model="buyerPhone"
-              type="tel"
-              autocomplete="tel"
-              placeholder="+7"
-              required /></label
-          ><label
-            >Пароль<input
-              v-model="buyerPassword"
-              type="password"
-              autocomplete="new-password"
-              minlength="8"
-              required /></label
-          >
-          <p class="auth-hint">Не менее 8 символов.</p>
-          <p v-if="buyerError" role="alert" class="error">{{ buyerError }}</p>
-          <button class="button" :disabled="buyerBusy">
-            {{ buyerBusy ? "Создаём…" : "Зарегистрироваться" }}
-          </button>
-        </form>
-        <button class="auth-switch" type="button" @click="switchBuyerMode">
+        <p v-if="error" role="alert" class="error">{{ error }}</p>
+        <button class="button" :disabled="busy">
           {{
-            buyerMode === "login"
-              ? "Зарегистрироваться по телефону"
-              : "У меня уже есть пароль"
+            busy
+              ? "Проверяем…"
+              : mode === "login"
+                ? "Войти"
+                : "Зарегистрироваться"
           }}
         </button>
-        <p class="auth-sep"><span>или</span></p>
-        <button
-          class="button secondary"
-          type="button"
-          :disabled="waiting"
-          @click="startTelegram"
-        >
-          {{
-            waiting ? "Ожидаем подтверждения…" : "Войти через Telegram"
-          }}</button
-        ><a
-          v-if="waiting && telegramUrl"
-          class="button secondary"
-          :href="telegramUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Открыть бота</a
-        >
-        <p v-if="waiting" role="status">
-          Откройте бота и поделитесь своим контактом. После подтверждения вход
-          произойдёт автоматически.
-        </p>
-        <p v-if="telegramError" class="error" role="alert">
-          {{ telegramError }}
-        </p>
-      </section>
-      <section class="auth-card">
-        <span class="auth-number">02</span>
-        <h2>Владельцу хозяйства</h2>
-        <p class="auth-lead">
-          Используйте номер телефона и пароль своей учётной записи.
-        </p>
-        <form class="form-stack" @submit.prevent="submit">
-          <label
-            >Телефон<input
-              v-model="phone"
-              type="tel"
-              autocomplete="tel"
-              placeholder="+7"
-              required /></label
-          ><label
-            >Пароль<input
-              v-model="password"
-              type="password"
-              autocomplete="current-password"
-              required
-          /></label>
-          <p v-if="error" role="alert" class="error">{{ error }}</p>
-          <button class="button secondary" :disabled="busy">
-            {{ busy ? "Проверяем…" : "Войти" }}
-          </button>
-        </form>
-      </section>
-    </div>
+      </form>
+      <button class="auth-switch" type="button" @click="switchMode">
+        {{
+          mode === "login"
+            ? "Зарегистрироваться по телефону"
+            : "У меня уже есть пароль"
+        }}
+      </button>
+      <p class="auth-sep"><span>или</span></p>
+      <button
+        class="button secondary"
+        type="button"
+        :disabled="waiting"
+        @click="startTelegram"
+      >
+        {{ waiting ? "Ожидаем подтверждения…" : "Войти через Telegram" }}</button
+      ><a
+        v-if="waiting && telegramUrl"
+        class="button secondary"
+        :href="telegramUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Открыть бота</a
+      >
+      <p v-if="waiting" role="status">
+        Откройте бота и поделитесь своим контактом. После подтверждения вход
+        произойдёт автоматически.
+      </p>
+      <p v-if="telegramError" class="error" role="alert">
+        {{ telegramError }}
+      </p>
+    </section>
   </div>
 </template>
 <style scoped>
 .auth-page {
-  max-width: 1050px;
+  max-width: 620px;
 }
 .auth-intro {
   text-align: center;
@@ -259,13 +189,10 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
   font-weight: 700;
 }
-.auth-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
 .auth-card {
-  padding: 32px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 36px;
   background: #fff;
   border: 1px solid #e8dedc;
   border-radius: 20px;
@@ -274,7 +201,7 @@ onBeforeUnmount(() => {
 .auth-card h2 {
   margin-top: 8px;
 }
-.auth-card > .auth-lead {
+.auth-lead {
   min-height: 3em;
 }
 .auth-hint {
@@ -322,9 +249,6 @@ onBeforeUnmount(() => {
   margin-top: 1rem;
 }
 @media (max-width: 700px) {
-  .auth-grid {
-    grid-template-columns: 1fr;
-  }
   .auth-card {
     padding: 24px;
   }
