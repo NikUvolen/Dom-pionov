@@ -96,13 +96,6 @@ onBeforeUnmount(() => {
     <section class="auth-card">
       <span class="auth-number">Личный кабинет</span>
       <h2>{{ mode === "login" ? "Вход" : "Регистрация покупателя" }}</h2>
-      <p class="auth-lead">
-        {{
-          mode === "login"
-            ? "Одна форма для покупателей и владельца хозяйства: введите номер телефона и пароль."
-            : "Укажите имя, номер телефона и пароль не короче восьми символов."
-        }}
-      </p>
       <form class="form-stack" @submit.prevent="submit">
         <label v-if="mode === 'register'"
           >Имя<input
@@ -200,9 +193,7 @@ onBeforeUnmount(() => {
 }
 .auth-card h2 {
   margin-top: 8px;
-}
-.auth-lead {
-  min-height: 3em;
+  margin-bottom: 1.2rem;
 }
 .auth-hint {
   margin: -0.25rem 0 0;
