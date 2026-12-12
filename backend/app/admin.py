@@ -369,6 +369,24 @@ MODELS = {
 WRITABLE = {
     k: {c.name for c in v.__table__.columns} - {"id"} for k, v in MODELS.items()
 }
+PLOT_COLORS = (
+    "#b23b5d",
+    "#2f7d63",
+    "#3c6ea5",
+    "#b1762a",
+    "#7a4f9e",
+    "#2f8f90",
+    "#a64b33",
+    "#667a2b",
+)
+
+
+def next_plot_color(db):
+    used = {color for color in db.scalars(select(Plot.color)) if color}
+    for color in PLOT_COLORS:
+        if color not in used:
+            return color
+    return PLOT_COLORS[db.scalar(select(func.count(Plot.id))) % len(PLOT_COLORS)]
 
 
 def normalize_polygon(value):
@@ -430,6 +448,15 @@ def plot_at(db, x, y):
 def validate_resource(db, resource, vals, obj=None):
     if resource == "plots" and "points" in vals:
         vals["points"] = normalize_polygon(vals["points"])
+    if resource == "plots" and "color" in vals:
+        color = vals["color"]
+        if (
+            not isinstance(color, str)
+            or len(color) != 7
+            or color[0] != "#"
+            or any(c not in "0123456789abcdefABCDEF" for c in color[1:])
+        ):
+            raise HTTPException(422, "Проверьте цвет участка")
     if resource == "bushes":
         year = vals.get("planted_year")
         if year is not None and (
@@ -564,6 +591,8 @@ def add(resource: str, data: dict[str, Any], db: Session = Depends(get_db)):
         raise HTTPException(404, "Раздел не найден")
     lock_inventory(db)
     vals = {k: v for k, v in data.items() if k in WRITABLE[resource]}
+    if resource == "plots":
+        vals["color"] = next_plot_color(db)
     if resource in ("plots", "bushes", "varieties", "materials") and not vals.get(
         "code"
     ):
@@ -626,5 +655,17 @@ def patch(resource: str, id: int, data: dict[str, Any], db: Session = Depends(ge
 @router.delete("/loyalty/{id}", dependencies=[Depends(csrf), Depends(once)])
 def delete_loyalty(id: int, db: Session = Depends(get_db)):
     db.delete(get(db, LoyaltyRule, id))
+    commit(db)
+    return {"ok": True}
+
+
+@router.delete("/plots/{id}", dependencies=[Depends(csrf), Depends(once)])
+def delete_plot(id: int, db: Session = Depends(get_db)):
+    plot = get(db, Plot, id)
+    if db.scalar(select(Bush.id).where(Bush.plot_id == id).limit(1)):
+        raise HTTPException(
+            409, "В участке есть кусты. Сначала перенесите их в другой участок"
+        )
+    db.delete(plot)
     commit(db)
     return {"ok": True}

@@ -164,6 +164,36 @@ function plotAt(x: number, y: number) {
 function svgPoints(points: number[][]) {
   return points.map((point) => point.join(",")).join(" ");
 }
+const plotColors = [
+  "#b23b5d",
+  "#2f7d63",
+  "#3c6ea5",
+  "#b1762a",
+  "#7a4f9e",
+  "#2f8f90",
+  "#a64b33",
+  "#667a2b",
+];
+function plotColor(plot: Row) {
+  return (
+    plot?.color ||
+    plotColors[(Number(plot?.id || 1) - 1) % plotColors.length] ||
+    plotColors[0]
+  );
+}
+function nextPlotColor() {
+  const used = new Set(state.value.plots.map((p: Row) => plotColor(p)));
+  return (
+    plotColors.find((color) => !used.has(color)) ||
+    plotColors[state.value.plots.length % plotColors.length]
+  );
+}
+function plotBushCount(id: number) {
+  return state.value.bushes.filter((b: Row) => b.plot_id === id).length;
+}
+async function deletePlot(plot: Row) {
+  await action(`/admin/plots/${plot.id}`, {}, "DELETE");
+}
 function plotClick(event: MouseEvent) {
   const points = plotPolygon(form.points);
   if (points.length >= 200) return;
@@ -235,7 +265,7 @@ function open(kind: string, row?: Row) {
               materials: [],
             },
             loyalty: { min_orders: 1, discount_percent: 0 },
-            plot: { name: "", points: [] },
+            plot: { name: "", points: [], color: nextPlotColor() },
             manual: {
               recipient_name: "",
               recipient_phone: "",
@@ -845,6 +875,8 @@ onMounted(() => {
                         )"
                         :key="`plot-${p.id}`"
                         :points="svgPoints(plotPolygon(p.points))"
+                        :stroke="plotColor(p)"
+                        :fill="plotColor(p)"
                       />
                     </svg>
                     <button
@@ -1639,7 +1671,7 @@ onMounted(() => {
             {{
               (
                 {
-                  plot: "Добавить участок",
+                  plot: "Участки сада",
                   client: "История заказов",
                   cuts: "Срезка по сортам",
                   opening: "Изменение стадии",
@@ -2189,12 +2221,24 @@ onMounted(() => {
                   aria-hidden="true"
                 >
                   <polygon
+                    v-for="p in state.plots.filter(
+                      (x: Row) => plotPolygon(x.points).length >= 3,
+                    )"
+                    :key="`existing-${p.id}`"
+                    :points="svgPoints(plotPolygon(p.points))"
+                    :stroke="plotColor(p)"
+                    :fill="plotColor(p)"
+                  />
+                  <polygon
                     v-if="plotPolygon(form.points).length >= 3"
                     :points="svgPoints(plotPolygon(form.points))"
+                    :stroke="form.color"
+                    :fill="form.color"
                   />
                   <polyline
                     v-else-if="plotPolygon(form.points).length"
                     :points="svgPoints(plotPolygon(form.points))"
+                    :stroke="form.color"
                   />
                 </svg>
                 <span
@@ -2236,6 +2280,37 @@ onMounted(() => {
           >
             Сохранить
           </button>
+          <div class="wide owner-plot-list">
+            <h3>Добавленные участки</h3>
+            <p v-if="!state.plots.length" class="owner-muted">
+              Пока нет ни одного участка.
+            </p>
+            <div
+              v-for="p in state.plots"
+              :key="`row-${p.id}`"
+              class="owner-plot-row"
+            >
+              <span
+                class="owner-plot-swatch"
+                :style="{ background: plotColor(p) }"
+              ></span>
+              <span class="owner-plot-name"
+                >{{ p.name }}
+                <span class="owner-muted">{{ p.code }}</span></span
+              >
+              <span class="owner-muted"
+                >Кустов: {{ plotBushCount(p.id) }}</span
+              >
+              <button
+                type="button"
+                class="owner-link owner-danger"
+                :disabled="busy"
+                @click="deletePlot(p)"
+              >
+                Удалить
+              </button>
+            </div>
+          </div>
         </form>
         <form
           v-else-if="modal === 'opening'"

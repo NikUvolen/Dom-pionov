@@ -211,7 +211,9 @@ def test_plot_outline_assigns_new_bush(client):
             "points": [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9], [0.6, 0.9]],
         },
     )
+    assert first["color"] and first["color"] != second["color"]
     empty = post(client, "/admin/plots", {"name": "Без контура"})
+    assert empty["color"] not in (first["color"], second["color"])
     assert (
         client.post(
             "/api/v1/admin/plots",
@@ -259,6 +261,9 @@ def test_plot_outline_assigns_new_bush(client):
         json={"x_norm": 0.7, "y_norm": 0.7},
     )
     assert moved.status_code == 200 and moved.json()["plot_id"] == second["id"]
+    assert client.delete(f"/api/v1/admin/plots/{second['id']}").status_code == 409
+    assert client.delete(f"/api/v1/admin/plots/{empty['id']}").status_code == 200
+    assert client.delete(f"/api/v1/admin/plots/{empty['id']}").status_code == 404
 
 
 def test_order_stock_fifo_and_cancel(client):

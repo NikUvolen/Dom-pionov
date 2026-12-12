@@ -58,6 +58,7 @@ class Plot(Base):
     code: Mapped[str] = mapped_column(String(100), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     note: Mapped[str | None] = mapped_column(Text)
+    color: Mapped[str] = mapped_column(String(20), default="#b23b5d")
     points: Mapped[list | None] = mapped_column(JSONB)
 
 
