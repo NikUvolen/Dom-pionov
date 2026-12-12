@@ -5,6 +5,7 @@ import { request } from "../api.mjs";
 import { date, money } from "../format";
 import BouquetComposition from "../owner/BouquetComposition.vue";
 import DateInput from "../owner/DateInput.vue";
+import OwnerIcon from "../owner/OwnerIcon.vue";
 import PhotoUpload from "../owner/PhotoUpload.vue";
 import RevenueChart from "../owner/RevenueChart.vue";
 import "../owner/owner.css";
@@ -12,12 +13,12 @@ import "../owner/owner.css";
 type Row = Record<string, any>;
 const route = useRoute();
 const nav = [
-  ["dashboard", "Главная", "⌂"],
-  ["orders", "Заказы", "▤"],
-  ["garden", "Мой сад", "♧"],
-  ["assortment", "Ассортимент", "✿"],
-  ["customers", "Клиенты", "♙"],
-  ["reports", "Отчёты", "▥"],
+  ["dashboard", "Главная"],
+  ["orders", "Заказы"],
+  ["garden", "Мой сад"],
+  ["assortment", "Ассортимент"],
+  ["customers", "Клиенты"],
+  ["reports", "Отчёты"],
 ];
 const section = computed(() =>
   nav.some((n) => n[0] === route.params.section)
@@ -569,8 +570,7 @@ onMounted(() => {
           :key="n[0]"
           :to="`/admin/${n[0]}`"
           :class="{ active: section === n[0] }"
-          ><span class="owner-icon">{{ n[2] }}</span
-          >{{ n[1] }}</RouterLink
+          ><OwnerIcon :name="n[0]" />{{ n[1] }}</RouterLink
         >
       </nav>
     </aside>
@@ -755,6 +755,12 @@ onMounted(() => {
                 </p>
                 <div class="map-scroll">
                   <div class="owner-map" @click="mapClick">
+                    <img
+                      class="owner-map-image"
+                      src="/assets/garden-map.webp"
+                      alt="План сада"
+                      draggable="false"
+                    />
                     <button
                       v-for="b in state.bushes.filter((x: Row) => x.is_active)"
                       :key="b.id"

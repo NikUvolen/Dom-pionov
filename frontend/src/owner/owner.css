@@ -72,10 +72,15 @@
 .owner-nav a:hover {
   background: #f7f1f0;
 }
-.owner-icon {
-  width: 21px;
-  text-align: center;
-  font-size: 18px;
+.owner-nav-icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .owner-main {
   min-width: 0;
@@ -279,15 +284,23 @@
   align-items: start;
 }
 .owner-map {
-  min-height: 360px;
   position: relative;
+  width: 100%;
+  min-width: 570px;
+  aspect-ratio: 1051 / 1496;
   border-radius: 12px;
   overflow: hidden;
-  background:
-    linear-gradient(90deg, transparent 49.8%, #d1ddc2 50%, transparent 50.2%),
-    linear-gradient(transparent 49.8%, #d1ddc2 50%, transparent 50.2%), #edf2e8;
-  background-size: 10% 10%;
+  background: #e6ead9;
   border: 1px solid #dfe9d8;
+}
+.owner-map-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
 }
 .owner-bush {
   position: absolute;
@@ -444,11 +457,12 @@
 }
 .owner .map-scroll {
   overflow: auto;
+  max-height: 620px;
   margin: 15px 0;
+  border-radius: 12px;
 }
 .owner .owner-map {
   min-width: 570px;
-  min-height: 388px;
   cursor: crosshair;
 }
 .owner .owner-bush {
@@ -554,7 +568,7 @@
   margin-right: 5px;
 }
 .owner .owner-map {
-  height: 410px;
+  max-width: 100%;
 }
 .owner .owner-bush {
   padding: 0;
