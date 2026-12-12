@@ -234,3 +234,6 @@ media/
 !.env.example
 
 .DS_Store
+
+# Локальные материалы курсовой
+/output/

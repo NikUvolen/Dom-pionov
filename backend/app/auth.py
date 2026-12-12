@@ -1,134 +1,301 @@
-from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
+import hashlib
+import os
+import secrets
+import time
+from datetime import UTC, datetime, timedelta
+from threading import RLock
+
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pwdlib import PasswordHash
+from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth_service
-from .auth_service import Credentials, RecoveryComplete, RecoveryRequest, Registration
 from .db import get_db
-from .models import User
+from .models import Customer, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 passwords = PasswordHash.recommended()
+_lock = RLock()
+_challenges: dict[str, dict] = {}
+_pending: dict[int, str] = {}
+_attempts: dict[str, list[float]] = {}
 
 
-def secret() -> str:
-    return auth_service.secret()
+def _hash(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()
 
 
-def normalize_phone(value: str) -> str:
-    return auth_service.normalize_phone(value=value)
+def normalize_phone(phone: str) -> str:
+    import phonenumbers
+
+    try:
+        number = phonenumbers.parse(phone, "RU")
+        if not phonenumbers.is_valid_number(number):
+            raise ValueError()
+        return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
+    except phonenumbers.NumberParseException, ValueError:
+        raise HTTPException(422, "Введите корректный номер телефона") from None
 
 
 def user_json(user: User) -> dict:
-    return auth_service.user_json(user=user)
+    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+    return {
+        "id": user.id,
+        "name": user.name,
+        "phone": user.phone,
+        "role": user.role,
+        "telegram_linked": bool(user.telegram_id),
+        "telegram_url": f"https://t.me/{username}" if username else None,
+    }
 
 
-def current_user(
-    access_token: str | None = Cookie(default=None), db: Session = Depends(get_db)
-) -> User:
-    return auth_service.current_user(access_token=access_token, db=db)
+def _cookie(response: Response, key: str, value: str, *, http_only: bool) -> None:
+    response.set_cookie(
+        key,
+        value,
+        max_age=30 * 24 * 3600,
+        httponly=http_only,
+        secure=os.getenv("COOKIE_SECURE", "true").lower() == "true",
+        samesite="lax",
+        path="/",
+    )
 
 
-def optional_current_user(
-    access_token: str | None = Cookie(default=None), db: Session = Depends(get_db)
+def issue(response: Response, db: Session, user: User) -> dict:
+    token = secrets.token_urlsafe(32)
+    db.add(
+        UserSession(
+            user_id=user.id,
+            token_hash=_hash(token),
+            expires_at=datetime.now(UTC) + timedelta(days=30),
+            revoked=False,
+        )
+    )
+    db.commit()
+    _cookie(response, "session", token, http_only=True)
+    _cookie(response, "csrf_token", secrets.token_urlsafe(32), http_only=False)
+    return user_json(user)
+
+
+def optional_user(
+    session: str | None = Cookie(default=None), db: Session = Depends(get_db)
 ) -> User | None:
-    return auth_service.optional_current_user(access_token=access_token, db=db)
+    if not session:
+        return None
+    row = db.scalar(
+        select(UserSession).where(
+            UserSession.token_hash == _hash(session),
+            UserSession.revoked.is_(False),
+            UserSession.expires_at > datetime.now(UTC),
+        )
+    )
+    user = db.get(User, row.user_id) if row else None
+    return user if user and user.is_active else None
+
+
+def current_user(user: User | None = Depends(optional_user)) -> User:
+    if not user:
+        raise HTTPException(401, "Требуется вход")
+    return user
 
 
 def require_seller(user: User = Depends(current_user)) -> User:
-    return auth_service.require_seller(user=user)
+    if user.role != "SELLER":
+        raise HTTPException(403, "Недостаточно прав")
+    return user
 
 
 def csrf(
     request: Request,
-    csrf_token: str | None = Cookie(default=None),
     x_csrf_token: str | None = Header(default=None),
-) -> None:
-    return auth_service.csrf(
-        request=request, csrf_token=csrf_token, x_csrf_token=x_csrf_token
-    )
-
-
-def optional_csrf(
-    request: Request,
-    access_token: str | None = Cookie(default=None),
     csrf_token: str | None = Cookie(default=None),
-    x_csrf_token: str | None = Header(default=None),
 ) -> None:
-    return auth_service.optional_csrf(
-        request=request,
-        access_token=access_token,
-        csrf_token=csrf_token,
-        x_csrf_token=x_csrf_token,
-    )
+    origin = request.headers.get("origin")
+    allowed = {
+        x.strip().rstrip("/")
+        for x in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if x.strip()
+    }
+    if origin and allowed and origin.rstrip("/") not in allowed:
+        raise HTTPException(403, "Недопустимый источник запроса")
+    if (
+        not csrf_token
+        or not x_csrf_token
+        or not secrets.compare_digest(csrf_token, x_csrf_token)
+    ):
+        raise HTTPException(403, "Ошибка проверки запроса")
 
 
-def issue(user: User, db: Session, response: Response) -> None:
-    return auth_service.issue(user=user, db=db, response=response)
-
-
-def check_attempts(db: Session, request: Request, operation: str, phone: str) -> None:
-    return auth_service.check_attempts(
-        db=db, request=request, operation=operation, phone=phone
-    )
-
-
-@router.post("/register", status_code=201)
-def register(
-    data: Registration,
-    request: Request,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> dict:
-    return auth_service.register(data=data, request=request, response=response, db=db)
+class Login(BaseModel):
+    phone: str
+    password: str
 
 
 @router.post("/login")
 def login(
-    data: Credentials,
-    request: Request,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> dict:
-    return auth_service.login(data=data, request=request, response=response, db=db)
+    data: Login, request: Request, response: Response, db: Session = Depends(get_db)
+):
+    key = request.client.host if request.client else "unknown"
+    with _lock:
+        now = time.time()
+        tries = [v for v in _attempts.get(key, []) if v > now - 900]
+        if len(tries) >= 10:
+            raise HTTPException(429, "Слишком много попыток. Попробуйте позже")
+        tries.append(now)
+        _attempts[key] = tries
+    try:
+        phone = normalize_phone(data.phone)
+    except HTTPException:
+        raise HTTPException(401, "Неверный номер телефона или пароль") from None
+    user = db.scalar(
+        select(User).where(
+            User.phone == phone, User.role == "SELLER", User.is_active.is_(True)
+        )
+    )
+    if (
+        not user
+        or not user.password_hash
+        or not passwords.verify(data.password, user.password_hash)
+    ):
+        raise HTTPException(401, "Неверный номер телефона или пароль")
+    with _lock:
+        _attempts.pop(key, None)
+    return issue(response, db, user)
 
 
 @router.get("/me")
-def me(user: User = Depends(current_user)) -> dict:
-    return auth_service.me(user=user)
-
-
-@router.post("/refresh", dependencies=[Depends(csrf)])
-def refresh(
-    response: Response,
-    refresh_token: str | None = Cookie(default=None),
-    db: Session = Depends(get_db),
-) -> dict:
-    return auth_service.refresh(response=response, refresh_token=refresh_token, db=db)
+def me(user: User = Depends(current_user)):
+    return user_json(user)
 
 
 @router.post("/logout", dependencies=[Depends(csrf)])
 def logout(
     response: Response,
-    refresh_token: str | None = Cookie(default=None),
+    session: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
-) -> dict:
-    return auth_service.logout(response=response, refresh_token=refresh_token, db=db)
+):
+    row = (
+        db.scalar(select(UserSession).where(UserSession.token_hash == _hash(session)))
+        if session
+        else None
+    )
+    if row:
+        row.revoked = True
+        db.commit()
+    response.delete_cookie("session", path="/")
+    response.delete_cookie("csrf_token", path="/")
+    return {"ok": True}
 
 
-def check_origin(request: Request) -> None:
-    return auth_service.check_origin(request=request)
+class Check(BaseModel):
+    token: str
 
 
-@router.post("/recovery/request")
-def request_recovery(
-    data: RecoveryRequest, request: Request, db: Session = Depends(get_db)
-) -> dict:
-    return auth_service.request_recovery(data=data, request=request, db=db)
+@router.post("/telegram/start")
+def telegram_start():
+    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+    if not username:
+        raise HTTPException(503, "Вход через Telegram временно недоступен")
+    token, code = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
+    with _lock:
+        now = time.time()
+        for k, v in list(_challenges.items()):
+            if v["expires"] < now:
+                _challenges.pop(k, None)
+        for telegram_id, pending_code in list(_pending.items()):
+            if pending_code not in _challenges:
+                _pending.pop(telegram_id, None)
+        _challenges[code] = {
+            "token_hash": _hash(token),
+            "expires": now + 600,
+            "user_id": None,
+        }
+    return {"url": f"https://t.me/{username}?start={code}", "token": token}
 
 
-@router.post("/recovery/complete")
-def complete_recovery(
-    data: RecoveryComplete, request: Request, db: Session = Depends(get_db)
-) -> dict:
-    return auth_service.complete_recovery(data=data, request=request, db=db)
+@router.post("/telegram/check")
+def telegram_check(data: Check, response: Response, db: Session = Depends(get_db)):
+    token_hash = _hash(data.token)
+    with _lock:
+        found = next(
+            (
+                (code, v)
+                for code, v in _challenges.items()
+                if secrets.compare_digest(v["token_hash"], token_hash)
+                and v["expires"] >= time.time()
+            ),
+            None,
+        )
+        if not found:
+            raise HTTPException(410, "Срок входа истёк, начните заново")
+        code, challenge = found
+        if not challenge["user_id"]:
+            return {"user": None}
+        user = db.get(User, challenge["user_id"])
+        if not user or not user.is_active:
+            raise HTTPException(403, "Учётная запись недоступна")
+        _challenges.pop(code, None)
+    return {"user": issue(response, db, user)}
+
+
+def telegram_begin(telegram_id: int, code: str) -> bool:
+    with _lock:
+        entry = _challenges.get(code)
+        if not entry or entry["expires"] < time.time() or entry["user_id"] is not None:
+            return False
+        _pending[telegram_id] = code
+        return True
+
+
+def telegram_contact(
+    telegram_id: int, contact_user_id: int | None, phone: str, name: str, db: Session
+) -> bool:
+    if not contact_user_id or contact_user_id != telegram_id:
+        return False
+    try:
+        phone = normalize_phone(phone)
+    except HTTPException:
+        return False
+    with _lock:
+        code = _pending.get(telegram_id)
+        challenge = _challenges.get(code or "")
+        if (
+            not challenge
+            or challenge["expires"] < time.time()
+            or challenge["user_id"] is not None
+        ):
+            return False
+        user = db.scalar(select(User).where(User.telegram_id == telegram_id))
+        if user and (user.phone != phone or user.role != "BUYER" or not user.is_active):
+            return False
+        other = db.scalar(select(User).where(User.phone == phone))
+        if other and (
+            other.role != "BUYER"
+            or not other.is_active
+            or other.telegram_id not in (None, telegram_id)
+        ):
+            return False
+        user = user or other
+        if user is None:
+            user = User(
+                phone=phone,
+                name=name[:200] or "Покупатель",
+                role="BUYER",
+                telegram_id=telegram_id,
+                password_hash=None,
+                is_active=True,
+            )
+            db.add(user)
+            db.flush()
+            customer = db.scalar(select(Customer).where(Customer.phone == phone))
+            if customer and customer.user_id is None:
+                customer.user_id = user.id
+            elif not customer:
+                db.add(Customer(user_id=user.id, name=user.name, phone=phone))
+        else:
+            user.telegram_id = telegram_id
+        db.commit()
+        challenge["user_id"] = user.id
+        _pending.pop(telegram_id, None)
+        return True

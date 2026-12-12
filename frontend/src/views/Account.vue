@@ -1,13 +1,119 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';import {notificationToggle} from '../components/notification-settings.mjs';import {label,date,money} from '../format';import {request} from '../api.mjs';import {useCart} from '../stores/cart';import {useFavorites} from '../stores/favorites';import type {User,Order,Checkout} from '../types';
-const user=ref<User|null>(null),orders=ref<Order[]>([]),error=ref(''),loading=ref(true),message=ref(''),rating=ref(5),review=ref(''),selected=ref<number|null>(null),photos=ref<Record<number,{id:number}[]>>({});const cart=useCart();const favorites=useFavorites();const notification=ref<{linked:boolean;enabled:boolean}|null>(null),notificationError=ref(''),notificationBusy=ref(false);
-async function load(){loading.value=true;error.value='';try{user.value=await request('/auth/me');orders.value=await request('/orders');}catch(e){error.value=(e as Error).message;}finally{loading.value=false;}}
-onMounted(async()=>{await load();if(user.value)await loadNotifications();});
-async function loadNotifications(){notificationError.value='';try{notification.value=await request('/auth/notifications');}catch(e){notificationError.value=(e as Error).message;}}
-async function updateNotifications(event:Event){const input=event.target as HTMLInputElement;if(!notification.value)return;const enabled=input.checked;input.checked=notification.value.enabled;notificationBusy.value=true;notificationError.value='';try{notification.value=await notificationToggle(notification.value,enabled,body=>request('/auth/notifications',{method:'PATCH',body:JSON.stringify(body)}));}catch(e){notificationError.value=(e as Error).message;}finally{notificationBusy.value=false;}}
-async function perform(path:string,body:unknown,success:string){message.value='';error.value='';try{await request(path,{method:'POST',body:JSON.stringify(body)});message.value=success;await load();}catch(e){error.value=(e as Error).message;}}
-async function repeat(id:number){try{const data:Checkout=await request(`/orders/${id}/repeat`,{method:'POST'});data.items.forEach(i=>cart.add(i));message.value='Состав добавлен в корзину. Проверьте новую стоимость.';}catch(e){error.value=(e as Error).message;}}
-async function showPhotos(id:number){try{photos.value[id]=await request(`/orders/${id}/photos`);}catch(e){error.value=(e as Error).message;}}
-async function verify(){try{const data=await request('/auth/verification',{method:'POST'});message.value=`Отправьте боту в Telegram команду: /start ${data.code} — затем поделитесь контактом.`;}catch(e){error.value=(e as Error).message;}}
-async function logout(){try{await request('/auth/logout',{method:'POST'});user.value=null;orders.value=[];notification.value=null;await favorites.syncForUser(null);}catch(e){error.value=(e as Error).message;}}
-</script><template><div class="wrap section"><div class="page-head"><div><h1>Личный кабинет</h1><p>Ваши заказы и фотографии готовых букетов.</p></div><button v-if="user" class="button secondary" @click="logout">Выйти</button></div><p v-if="loading">Загружаем…</p><template v-else-if="user"><div class="account-bar"><div><strong>{{user.name}}</strong><p>{{user.phone}} <span v-if="!user.phone_verified"> Номер не подтверждён</span></p></div><button v-if="!user.phone_verified || (notification && !notification.linked)" class="button secondary" @click="verify">{{user.phone_verified ? 'Привязать Telegram' : 'Подтвердить через Telegram'}}</button><RouterLink v-if="user.role==='SELLER'" class="button secondary" to="/admin">Панель хозяйства</RouterLink></div><p v-if="message" role="status">{{message}}</p><p v-if="error" class="error" role="alert">{{error}}</p><section class="notice space"><h2>Уведомления о заказах</h2><p v-if="notificationError" class="error" role="alert">{{notificationError}} <button class="link-button" @click="loadNotifications">Повторить</button></p><template v-else-if="notification"><label class="check"><input type="checkbox" :checked="notification.enabled" :disabled="!notification.linked||notificationBusy" @change="updateNotifications"> Получать сообщения в Telegram</label><p v-if="!notification.linked">Привяжите Telegram, чтобы включить уведомления.</p></template><p v-else>Загружаем настройки…</p></section><h2>Заказы</h2><p v-if="!orders.length" class="empty">У вас пока нет заказов. <RouterLink to="/catalog">Посмотреть каталог</RouterLink></p><article v-for="o in orders" :key="o.id" class="order-row"><div><h3>Заказ № {{o.number}}</h3><p>Статус: {{label(o.status)}} Получение: {{date(o.desired_date)}}</p><p>Итого {{money(o.total)}} Оплачено {{money(o.paid_total)}} Остаток {{money(o.balance_due)}}</p><div class="actions"><button class="button secondary" @click="repeat(o.id)">Повторить заказ</button><button class="button secondary" @click="showPhotos(o.id)">Фото букета</button><button v-if="!['COMPLETED','CANCELLED'].includes(o.status)" class="button secondary" @click="perform(`/orders/${o.id}/cancel`,{reason:'Запрос покупателя'},'Запрос отправлен')">Запросить отмену</button><button v-if="o.status==='COMPLETED'" class="button secondary" @click="selected=o.id">Оставить отзыв</button></div><div v-if="photos[o.id]"><p v-if="!photos[o.id]?.length">Фотографий пока нет.</p><img v-for="photo in photos[o.id]" :key="photo.id" class="order-photo" :src="`/api/v1/media/${photo.id}`" alt="Фото готового букета"></div><form v-if="selected===o.id" class="form-stack space" @submit.prevent="perform(`/orders/${o.id}/review`,{rating,text:review},'Отзыв отправлен на модерацию');selected=null"><label>Оценка<select v-model.number="rating"><option v-for="n in 5" :key="n" :value="n">{{n}}</option></select></label><label>Отзыв<textarea v-model="review" required></textarea></label><button class="button">Отправить отзыв</button></form></div></article></template><div v-else><p v-if="error" class="error">{{error}}</p><RouterLink class="button" to="/login">Войти или зарегистрироваться</RouterLink></div></div></template>
+import { onMounted, ref } from "vue";
+import { label, date, money } from "../format";
+import { request } from "../api.mjs";
+import type { User } from "../types";
+interface BuyerOrder {
+  id: number;
+  status: string;
+  desired_date: string;
+  total: string;
+  is_paid: boolean;
+  photo_url: string | null;
+}
+const user = ref<User | null>(null),
+  orders = ref<BuyerOrder[]>([]),
+  error = ref(""),
+  loading = ref(true);
+const mockup = import.meta.env.DEV && sessionStorage.getItem("mockup") === "1";
+onMounted(async () => {
+  try {
+    user.value = await request("/auth/me");
+    orders.value = await request("/orders");
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    loading.value = false;
+  }
+});
+async function logout() {
+  try {
+    await request("/auth/logout", { method: "POST" });
+    user.value = null;
+    orders.value = [];
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+}
+</script>
+<template>
+  <div class="wrap section">
+    <div class="page-head">
+      <div>
+        <h1>Личный кабинет</h1>
+        <p>Ваши заказы и фотографии готовых букетов.</p>
+      </div>
+      <button v-if="user" class="button secondary" @click="logout">
+        Выйти
+      </button>
+    </div>
+    <p v-if="loading">Загружаем…</p>
+    <template v-else-if="user"
+      ><div class="account-bar">
+        <div>
+          <strong>{{ mockup ? "Покупатель" : user.name }}</strong>
+          <p>{{ mockup ? "Телефон покупателя" : user.phone }}</p>
+        </div>
+        <RouterLink
+          v-if="user.role === 'SELLER'"
+          class="button secondary"
+          to="/admin"
+          >Панель хозяйства</RouterLink
+        >
+      </div>
+      <section class="notice space">
+        <h2>Уведомления о заказах</h2>
+        <p>
+          {{
+            user.telegram_linked
+              ? "Telegram подключён."
+              : "Telegram не подключён."
+          }}
+          Управляйте уведомлениями в настройках чата с ботом Telegram.
+        </p>
+        <a
+          v-if="user.telegram_url"
+          class="button secondary"
+          :href="user.telegram_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Открыть бота в Telegram</a
+        >
+      </section>
+      <h2>Заказы</h2>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <template v-if="mockup"
+        ><article v-for="n in ['1', '2', '…', 'N']" :key="n" class="order-row">
+          <strong>Заказ № {{ n }}</strong>
+          <p>Дата получения · Статус · Сумма</p>
+        </article></template
+      ><template v-else
+        ><p v-if="!orders.length" class="empty">
+          У вас пока нет заказов.
+          <RouterLink to="/catalog">Посмотреть каталог</RouterLink>
+        </p>
+        <article v-for="o in orders" :key="o.id" class="order-row">
+          <div>
+            <h3>Заказ № {{ o.id }}</h3>
+            <p>
+              Статус: {{ label(o.status) }} · Получение:
+              {{ date(o.desired_date) }}
+            </p>
+            <p>
+              Итого {{ money(o.total) }} ·
+              {{ o.is_paid ? "Оплачен" : "Ожидает оплаты" }}
+            </p>
+            <img
+              v-if="o.photo_url"
+              class="order-photo"
+              :src="o.photo_url"
+              alt="Фото готового букета"
+            />
+          </div></article></template
+    ></template>
+    <div v-else>
+      <p v-if="error" class="error">{{ error }}</p>
+      <RouterLink class="button" to="/login">Войти</RouterLink>
+    </div>
+  </div>
+</template>

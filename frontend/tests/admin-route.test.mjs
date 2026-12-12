@@ -1,2 +1,0 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {initialAdminTab} from '../src/admin-route.mjs';
-test('справочники и настройки открываются отдельно, склад открывает остатки',()=>{assert.equal(initialAdminTab('references'),'varieties');assert.equal(initialAdminTab('settings'),'settings');assert.equal(initialAdminTab('inventory'),'inventory');assert.equal(initialAdminTab('orders'),'orders');});

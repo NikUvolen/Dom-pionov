@@ -1,15 +1,10 @@
 import os
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from backend.app import models  # noqa: F401
 from backend.app.db import Base
-
-try:
-    from backend.app.extensions import models as extension_models  # noqa: F401
-except ImportError:
-    pass
 
 config = context.config
 config.set_main_option(
@@ -26,19 +21,26 @@ def run_migrations_offline():
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
         literal_binds=True,
+        version_table_schema="migration_meta",
     )
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online():
-    connectable = engine_from_config(
+    engine = engine_from_config(
         config.get_section(config.config_ini_section),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+    with engine.connect() as connection:
+        connection.execute(text("CREATE SCHEMA IF NOT EXISTS migration_meta"))
+        connection.commit()
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            version_table_schema="migration_meta",
+        )
         with context.begin_transaction():
             context.run_migrations()
 

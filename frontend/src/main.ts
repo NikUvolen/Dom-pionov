@@ -10,6 +10,6 @@ const router = createRouter({ history:createWebHistory(), routes:[
  {path:'/favorites',component:()=>import('./views/Favorites.vue')},
  {path:'/constructor',component:()=>import('./views/Constructor.vue')}, {path:'/quiz',component:()=>import('./views/Quiz.vue')},
  {path:'/cart',component:()=>import('./views/Cart.vue')}, {path:'/login',component:()=>import('./views/Auth.vue')},
- {path:'/recover',component:()=>import('./views/Recovery.vue')}, {path:'/account',component:()=>import('./views/Account.vue')}, {path:'/admin/:section?',component:()=>import('./views/Admin.vue')},
+ {path:'/account',component:()=>import('./views/Account.vue')}, {path:'/admin/:section?',component:()=>import('./views/Admin.vue')},
 ] });
 const pinia=createPinia();createApp(App).use(pinia).use(router).mount('#app');persistCart(useCart(pinia));

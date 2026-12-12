@@ -2,9 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import VarietyCard from '../components/VarietyCard.vue';
 import { request } from '../api.mjs';
+import { russianDateToIso } from '../russian-date.mjs';
 import { useCart } from '../stores/cart';
 import { useFavorites } from '../stores/favorites';
-import { localTodayIso } from '../visual-ui.mjs';
 import type { Variety } from '../types';
 
 const varieties = ref<Variety[]>([]);
@@ -12,7 +12,8 @@ const loading = ref(true);
 const error = ref('');
 const added = ref('');
 const desiredDate = ref('');
-const todayIso = localTodayIso();
+const dateText = ref('');
+watch(dateText, value => { desiredDate.value = russianDateToIso(value); });
 
 const cart = useCart();
 const favorites = useFavorites();
@@ -85,13 +86,13 @@ function addToCart(payload: { variety: Variety; stage: 'BUD' | 'OPEN'; quantity:
     <div class="filter-row">
       <label class="date-filter">
         Дата получения
-        <input v-model="desiredDate" type="date" :min="todayIso" />
+        <input v-model="dateText" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" />
       </label>
       <button
         v-if="desiredDate"
         type="button"
         class="link-button"
-        @click="desiredDate = ''"
+        @click="dateText = ''"
       >
         Сбросить дату
       </button>

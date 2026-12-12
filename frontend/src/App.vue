@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
-import { request } from './api.mjs';
-import { useCart } from './stores/cart';
-import { useFavorites } from './stores/favorites';
-import type { User } from './types';
+import { ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { request } from "./api.mjs";
+import { useCart } from "./stores/cart";
+import { useFavorites } from "./stores/favorites";
+import type { User } from "./types";
 
 const cart = useCart();
 const favorites = useFavorites();
 const user = ref<User | null>(null);
 const route = useRoute();
+const mockup = import.meta.env.DEV && sessionStorage.getItem("mockup") === "1";
 
 let authGeneration = 0;
 watch(
@@ -18,7 +19,7 @@ watch(
     const current = ++authGeneration;
     let resolved: User | null = null;
     try {
-      resolved = await request('/auth/me');
+      resolved = await request("/auth/me");
     } catch {
       resolved = null;
     }
@@ -48,7 +49,7 @@ watch(
       </nav>
       <div class="header-actions">
         <RouterLink class="quiet" :to="user ? '/account' : '/login'">
-          {{ user ? user.name : 'Войти' }}
+          {{ user ? (mockup ? "Личный кабинет" : user.name) : "Войти" }}
         </RouterLink>
         <RouterLink class="header-fav" to="/favorites" aria-label="Избранное">
           <svg viewBox="0 0 24 24" aria-hidden="true">

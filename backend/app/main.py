@@ -1,59 +1,74 @@
+import asyncio
+import os
+from contextlib import asynccontextmanager, suppress
+
 from fastapi import FastAPI
+from sqlalchemy import text
 
-from . import admin, auth, catalog, orders, references
+from . import auth, daily, telegram
+from .db import engine
 
-app = FastAPI(title="Дом пионов", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = (
+        asyncio.create_task(telegram.polling())
+        if os.getenv("TELEGRAM_POLLING", "false").lower() == "true"
+        else None
+    )
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
+app = FastAPI(
+    title="Дом пионов",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan,
+)
 app.include_router(auth.router, prefix="/api/v1")
-app.include_router(catalog.router, prefix="/api/v1")
-app.include_router(admin.router, prefix="/api/v1")
-app.include_router(references.router, prefix="/api/v1")
-app.include_router(orders.router, prefix="/api/v1")
+app.include_router(telegram.router, prefix="/api/v1")
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health():
     return {"status": "ok"}
-
-
-from .extensions.router import router as extensions_router
-
-app.include_router(extensions_router, prefix="/api/v1")
 
 
 @app.get("/api/ready")
 def ready():
-    from sqlalchemy import text
-
-    from .db import engine
-
-    with engine.connect() as connection:
-        connection.execute(text("SELECT 1"))
+    with engine.connect() as c:
+        c.execute(text("SELECT 1"))
     return {"status": "ok"}
 
 
-from .extensions.telegram import telegram_router
+from . import admin, catalog, orders
 
-app.include_router(telegram_router, prefix="/api/v1")
-from .media import router as media_router
+app.include_router(catalog.router, prefix="/api/v1")
+app.include_router(orders.router, prefix="/api/v1")
+app.include_router(admin.media_router, prefix="/api/v1")
+app.include_router(daily.router, prefix="/api/v1")
+app.include_router(admin.router, prefix="/api/v1")
+from . import reports
 
-app.include_router(media_router, prefix="/api/v1")
-from .social import router as social_router
-
-app.include_router(social_router, prefix="/api/v1")
-from .recommendations import router as recommendations_router
-
-app.include_router(recommendations_router, prefix="/api/v1")
-from .notification_preferences import router as notification_preferences_router
-
-app.include_router(notification_preferences_router, prefix="/api/v1")
-
-from .planning import router as planning_router
-
-app.include_router(planning_router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
 
 
-from .extensions.archive import router as archive_router
-from .extensions.report_runs import router as report_runs_router
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError, IntegrityError
 
-app.include_router(archive_router, prefix="/api/v1")
-app.include_router(report_runs_router, prefix="/api/v1")
+
+@app.exception_handler(RequestValidationError)
+@app.exception_handler(DataError)
+@app.exception_handler(IntegrityError)
+async def invalid_input(request, exc):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Проверьте заполнение полей, даты и количество"},
+    )

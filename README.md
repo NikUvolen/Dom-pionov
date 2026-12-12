@@ -1,69 +1,76 @@
 # Дом пионов
 
-Автоматизированная система семейного хозяйства: витрина покупателя и панель продавца, единый API, PostgreSQL и фоновые Telegram-уведомления. Требования: [ТЗ v2](docs/TZ_Dom_pionov_v2.md), взаимодействие исполнителей и API: [контракт](docs/implementation/contract.md).
+Информационная система киоска по продаже пионов. Витрина и панель владельца работают с одной базой PostgreSQL. В браузере используются Vue, Three.js и ECharts, на сервере — Python 3.14, FastAPI и SQLAlchemy.
 
-## Запуск через Docker Compose
+[Руководство пользователя](docs/user-guide.md) · [Правила учёта](docs/kiosk.md)
 
-Нужны Docker Compose v2, доступ к registry и свободный порт 8080.
+## Границы данных
 
-1. Скопируйте `.env.example` в `.env`. Задайте уникальный `SECRET_KEY` длиной минимум 32 символа и `POSTGRES_PASSWORD`. Не коммитьте `.env`.
-2. Для локального HTTP задайте `COOKIE_SECURE=false`, `ALLOWED_ORIGINS=http://localhost:8080`. Для публичного запуска нужны HTTPS, `COOKIE_SECURE=true` и ваш origin. Nginx по умолчанию доступен только на localhost; TLS завершается на внешнем reverse proxy.
-3. `docker compose up --build -d`. Отдельный одноразовый сервис `migrate` завершает миграции перед запуском API и worker. Данные PostgreSQL, Redis и фото остаются в volumes при перезапуске. Не используйте `docker compose down -v` для действующей системы.
-4. Создайте продавца: `docker compose exec api uv run --frozen python -m backend.app.cli +79123456789 "Имя владельца"`. Номер замените своим, пароль вводится скрыто по запросу.
-5. Откройте http://localhost:8080. Swagger: http://localhost:8080/api/docs (если включён в приложении); локально API также можно запустить на 8000.
+Схема киоска предназначена для **новой пустой базы**. В ней 21 отношение в схеме public. История версий схемы хранится отдельно в migration_meta. Прежняя база и старые тома остаются независимыми. Не направляйте на них команду создания схемы. Старое ТЗ и прототипы в docs сохранены как исходные материалы.
 
-Справочники изначально пустые. Реальные сорта, цены, фотографии, участки, кусты, материалы и срезку вносит продавец. Прототипы в `docs/dom_pionov_prototype/` и `docs/dom_pionov_report_prototype/` — визуальные референсы с демонстрационными значениями; их числа не импортируются как реальные данные.
+## Локальный запуск без контейнеров
 
-## Локальная разработка
-
-Python 3.14 (существующий `pyproject.toml` и lockfile), uv, Node.js 24+, PostgreSQL и Redis.
+Нужны uv, Node.js 24 или новее и доступ к PostgreSQL 18. Ниже приведён пример для нового локального кластера с доступом текущего пользователя. Если база уже заполнена, пропустите её создание и начальное заполнение. В корне проекта выполните команды для сервера.
 
 ```bash
 uv sync --frozen
-# Сначала установите DATABASE_URL, SECRET_KEY, COOKIE_SECURE=false и ALLOWED_ORIGINS
+createdb -h 127.0.0.1 pionov_demo
+export DATABASE_URL="postgresql+psycopg://$USER@127.0.0.1/pionov_demo"
+export COOKIE_SECURE=false ALLOWED_ORIGINS=http://127.0.0.1:5179
+export TELEGRAM_POLLING=false TELEGRAM_NOTIFICATIONS=false
+export PRIVATE_MEDIA_DIR="$PWD/.runtime/kiosk/media"
 uv run alembic -c backend/alembic.ini upgrade head
-uv run uvicorn backend.app.main:app --reload --port 8000
+uv run python -m scripts.seed_demo
+uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-В другом терминале:
+Перед заполнением задайте в окружении DEMO_SELLER_PASSWORD длиной от 10 символов. Учебный владелец входит по номеру +79990000001. Скрипт допускает только пустую базу с окончанием имени _demo. Он создаёт 25 сортов, 322 куста, учебные заказы, поступления, материалы и план. Цены, распределение кустов, места, заказы и условия скидок требуют сверки перед использованием в хозяйстве.
+
+В отдельном терминале запустите витрину.
 
 ```bash
 cd frontend
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5179 --strictPort
 ```
 
-Vite проксирует `/api` на `localhost:8000`. Для cookies используйте один и тот же host (не смешивайте localhost и 127.0.0.1).
+Откройте [каталог](http://127.0.0.1:5179/catalog) или [форму входа](http://127.0.0.1:5179/login). Проверка готовности сервера доступна по адресу http://127.0.0.1:5179/api/ready.
+
+## Docker Compose
+
+Для нового проекта подготовьте .env по образцу .env.example. Задайте уникальный POSTGRES_PASSWORD, допустимый в адресе подключения. Для локального HTTP укажите COOKIE_SECURE=false и ALLOWED_ORIGINS=http://127.0.0.1:8080. При HTTPS используйте защищённые cookie и точный адрес сайта. Не включайте секреты и частные изображения в репозиторий.
 
 ```bash
-uv run pytest backend/tests
+docker compose up --build -d
+docker compose exec api uv run --frozen python -m backend.app.cli create-seller --phone +79990000001
+```
+
+Замените номер на номер владельца. Пароль вводится скрыто. В составе проекта запускаются db, migrate, api и web. После создания таблиц migrate завершается. Nginx по умолчанию слушает адрес http://127.0.0.1:8080. В контейнерах справочники изначально пустые. Для резервного копирования базы и фотографий предназначен scripts/backup.sh.
+
+## Telegram
+
+Покупатель подтверждает собственный контакт через бота. Задайте TELEGRAM_BOT_USERNAME и TELEGRAM_BOT_TOKEN в окружении процесса API. При локальном запуске uvicorn переменные из файла можно передать параметром `--env-file .env`. Включайте TELEGRAM_POLLING=true только для отдельного тестового бота без другого получателя событий. Для webhook укажите TELEGRAM_WEBHOOK_SECRET и адрес /api/v1/telegram/webhook, отключите опрос. Активные ссылки входа действуют 10 минут в одном процессе API. После перезапуска запросите новую ссылку. TELEGRAM_NOTIFICATIONS=false отключает сообщения об изменении заказов.
+
+## Проверки
+
+Для pytest создайте отдельную пустую базу pionov_test и установите TEST_DATABASE_URL. Тесты очищают **только тестовые таблицы** перед каждым сценарием.
+
+```bash
+DATABASE_URL="$TEST_DATABASE_URL" uv run alembic -c backend/alembic.ini upgrade head
+uv run python -m pytest backend/tests
 uv run ruff check backend
 uv run ruff format --check backend
-cd frontend
-npm test
-npm run type-check
-npm run build
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
-Ожидаемые результаты и доказательства проверок фиксируются в `docs/implementation/*-report.md`. Успешные модульные тесты отдельно от сквозного запуска и проверки внешнего Telegram.
-
-## Хранение и восстановление
+Для браузерных испытаний нужны запущенный Vite на 5179, API на 8000, учебная база с тем же DATABASE_URL, пароль DEMO_SELLER_PASSWORD и доступный из Node.js пакет playwright с Chromium. Прогоны создают записи в учебной базе. Уведомления при испытаниях отключите. Сначала соберите витрину, затем выполните команды из корня.
 
 ```bash
-scripts/backup.sh /absolute/path/to/new-backup-directory
-scripts/restore.sh /absolute/path/to/backup-directory restore_audit
+uv run python -m scripts.telegram_smoke
+node scripts/browser.cjs shop
+node scripts/browser.cjs owner
+node scripts/browser.cjs daily
 ```
 
-Backup сохраняет PostgreSQL dump и приватные фото. Restore создаёт отдельную БД с префиксом `restore_` и извлекает фото отдельно: работающая БД не перезаписывается. Проверяйте суммы, заказы, резерв и доступ к фото перед переключением. Храните копии вне сервера с ограниченным доступом. Скрипты не заменяют регулярную проверку восстановления.
-
-## Перед публичным запуском
-
-Нужны реальные данные хозяйства, домен/HTTPS, согласованное место самовывоза, политика возврата и проверка выбранной процедуры подтверждения телефона. Для Telegram задайте токен бота и webhook secret через окружение, настройте webhook на HTTPS; без токена нельзя проверить реальную доставку. Неоплаченный заказ и ожидающее outbox-событие не являются подтверждением платежа или отправки сообщения.
-
-Recovery outbox запускайте раз в минуту через cron: `* * * * * /path/to/dom_pionov/scripts/maintenance.sh`. Дополнительно предусмотрен профиль `docker compose --profile scheduler up -d beat` для окружений без cron; используйте один способ. RAM/CPU в Compose — стартовые бюджеты ТЗ, а не замеры производительности на целевом сервере.
-
-Для отдельной учебной демонстрации создайте **пустую PostgreSQL БД с суффиксом `_demo`**, примените к ней миграции и запустите `PYTHONPATH=. DEMO_DATABASE_URL=... DEMO_SELLER_PASSWORD=... uv run python scripts/seed_demo.py`. Скрипт откажется работать с действующей или непустой БД. Все записи обозначены как демонстрационные, телефон продавца в них `+79990000001`; пароль задаётся переменной окружения и не печатается. Не используйте демонстрационные значения как сведения о хозяйстве.
-
-Руководство покупателя и продавца: [docs/user-guide.md](docs/user-guide.md). Для dev Telegram polling (без активного webhook): `uv run python -m backend.app.extensions.polling`. Бот поддерживает `/catalog`, `/orders`, `/buy`, `/ready`, `/taxi` и `/confirm`; перед реальной эксплуатацией настройте bot token, webhook secret и согласованный адресат уведомлений продавца. Production использует webhook и outbox worker, а не отдельный polling-контейнер.
-
-Результаты итоговых проверок и границы окружения описаны в [журнале редизайна](docs/implementation/redesign-progress.md). Для действующего приложения используйте [инструкцию по безопасному обновлению](docs/implementation/redesign-release.md). Описание API отчётов, планов и архива находится в [контрактах редизайна](docs/implementation/redesign-contracts.md).
+Первый сценарий открывает собранную форму входа и передаёт тестовые события обработчику Telegram через отдельный локальный процесс. Ответы сети Telegram заменены тестовым транспортом. Сеанс хранится в .runtime/kiosk/testbuyer.json. В режиме разработки параметр ?mockup=1 в адресе панели меняет представление таблиц на шаблон. Вернуться к данным можно через ?mockup=0. В производственной сборке режим отсутствует.

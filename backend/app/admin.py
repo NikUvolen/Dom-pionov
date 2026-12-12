@@ -1,273 +1,560 @@
-from datetime import date
+import os
+import secrets
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import admin_service
-from .auth import csrf, require_seller
+from .auth import csrf, current_user, require_seller
+from .catalog import materials_json, row, templates_json, varieties_json
+from .daily import Cut, Harvest, check_loss, confirm, cuts, once, shortages, today
 from .db import get_db
+from .kiosk_service import (
+    consume,
+    held_flowers,
+    held_materials,
+    lock_inventory,
+)
 from .models import (
+    BouquetTemplate,
+    BouquetTemplateFlower,
+    BouquetTemplateMaterial,
+    Bush,
+    Customer,
+    CutBatch,
+    FlowerVariety,
+    FlowerWriteOff,
+    LoyaltyRule,
+    Material,
+    MaterialMovement,
+    Order,
+    Plot,
     User,
 )
-from .schemas import (
-    BatchInput,
-    BushInput,
-    ForecastInput,
-    LossInput,
-    MaterialInput,
-    PlotInput,
-    ReceiptInput,
-    VarietyInput,
-)
+from .orders import order_json
+from .telegram import notify_buyer
 
 router = APIRouter(
     prefix="/admin", tags=["admin"], dependencies=[Depends(require_seller)]
 )
+media_router = APIRouter(tags=["media"])
 
 
-def obj(value):
-    return admin_service.obj(value=value)
+def commit(db):
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(422, "Проверьте значения и уникальность полей") from None
 
 
-def get_or_404(db, model, id):
-    return admin_service.get_or_404(db=db, model=model, id=id)
+def get(db, model, id):
+    obj = db.get(model, id)
+    if not obj:
+        raise HTTPException(404, "Запись не найдена")
+    return obj
 
 
-@router.get("/varieties")
-def varieties(db: Session = Depends(get_db)):
-    return admin_service.varieties(db=db)
-
-
-@router.post("/varieties", dependencies=[Depends(csrf)], status_code=201)
-def add_variety(data: VarietyInput, db: Session = Depends(get_db)):
-    return admin_service.add_variety(data=data, db=db)
-
-
-@router.patch("/varieties/{id}", dependencies=[Depends(csrf)])
-def change_variety(id: int, data: VarietyInput, db: Session = Depends(get_db)):
-    return admin_service.change_variety(id=id, data=data, db=db)
-
-
-@router.get("/plots")
-def plots(db: Session = Depends(get_db)):
-    return admin_service.plots(db=db)
-
-
-@router.post("/plots", dependencies=[Depends(csrf)], status_code=201)
-def add_plot(data: PlotInput, db: Session = Depends(get_db)):
-    return admin_service.add_plot(data=data, db=db)
-
-
-@router.get("/bushes")
-def bushes(
-    plot_id: int | None = None,
-    variety_id: int | None = None,
-    active: bool | None = None,
-    db: Session = Depends(get_db),
-):
-    return admin_service.bushes(
-        db=db, plot_id=plot_id, variety_id=variety_id, active=active
+def uploaded(file: UploadFile, private=False):
+    payload = file.file.read(10_000_001)
+    if len(payload) > 10_000_000:
+        raise HTTPException(413, "Файл слишком большой")
+    try:
+        image = Image.open(BytesIO(payload))
+        image.verify()
+        if image.format not in ("JPEG", "PNG", "WEBP"):
+            raise ValueError()
+    except UnidentifiedImageError, OSError, ValueError:
+        raise HTTPException(422, "Выберите изображение JPEG, PNG или WebP") from None
+    root = Path(os.getenv("PRIVATE_MEDIA_DIR", "/tmp/dom-pionov-media")) / (
+        "private" if private else "public"
     )
+    root.mkdir(parents=True, exist_ok=True)
+    key = (
+        secrets.token_hex(32)
+        + {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image.format]
+    )
+    (root / key).write_bytes(payload)
+    return key
 
 
-@router.post("/bushes", dependencies=[Depends(csrf)], status_code=201)
-def add_bush(data: BushInput, db: Session = Depends(get_db)):
-    return admin_service.add_bush(data=data, db=db)
+def media_path(key, private=False):
+    if (
+        len(key) not in (68, 69)
+        or Path(key).name != key
+        or not all(c in "0123456789abcdef" for c in key[:64])
+        or key[64:] not in (".jpg", ".png", ".webp")
+    ):
+        raise HTTPException(404, "Файл не найден")
+    path = (
+        Path(os.getenv("PRIVATE_MEDIA_DIR", "/tmp/dom-pionov-media"))
+        / ("private" if private else "public")
+        / key
+    )
+    if not path.is_file():
+        raise HTTPException(404, "Файл не найден")
+    return path
 
 
-@router.get("/forecasts")
-def forecasts(db: Session = Depends(get_db)):
-    return admin_service.forecasts(db=db)
+@media_router.get("/media/public/{key}")
+def public_media(key: str):
+    return FileResponse(media_path(key))
 
 
-@router.post("/forecasts", dependencies=[Depends(csrf)], status_code=201)
-def add_forecast(data: ForecastInput, db: Session = Depends(get_db)):
-    return admin_service.add_forecast(data=data, db=db)
-
-
-@router.get("/batches")
-@router.get("/inventory")
-def batches(db: Session = Depends(get_db)):
-    return admin_service.batches(db=db)
-
-
-@router.post("/batches", dependencies=[Depends(csrf)], status_code=201)
-def add_batch(
-    data: BatchInput,
-    db: Session = Depends(get_db),
-    actor: User = Depends(require_seller),
+@media_router.get("/media/orders/{id}")
+def order_media(
+    id: int, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
-    return admin_service.add_batch(data=data, db=db, actor=actor)
+    order = get(db, Order, id)
+    customer = db.get(Customer, order.customer_id) if order.customer_id else None
+    if user.role != "SELLER" and (
+        order.channel != "WEB" or not customer or customer.user_id != user.id
+    ):
+        raise HTTPException(403, "Недостаточно прав")
+    if not order.photo_url:
+        raise HTTPException(404, "Фото не найдено")
+    return FileResponse(media_path(order.photo_url, True))
 
 
-@router.post("/batches/{id}/losses", dependencies=[Depends(csrf)])
-def loss(
+@router.post("/photo", dependencies=[Depends(csrf), Depends(once)])
+def photo(file: UploadFile = File(...)):
+    key = uploaded(file)
+    return {"photo_url": "/api/v1/media/public/" + key}
+
+
+@router.post("/orders/{id}/photo", dependencies=[Depends(csrf), Depends(once)])
+def order_photo(id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    order = get(db, Order, id)
+    order.photo_url = uploaded(file, True)
+    commit(db)
+    return {"photo_url": f"/api/v1/media/orders/{id}"}
+
+
+@router.get("/state")
+def state(db: Session = Depends(get_db)):
+    held = held_flowers(db)
+    batches = []
+    for batch in db.scalars(select(CutBatch).order_by(CutBatch.cut_date, CutBatch.id)):
+        key = (batch.variety_id, batch.stage)
+        taken = min(batch.stock, held.get(key, 0))
+        held[key] = held.get(key, 0) - taken
+        batches.append({**row(batch), "available": batch.stock - taken})
+    customers = []
+    for c in db.scalars(select(Customer).order_by(Customer.name)):
+        paid = db.scalar(
+            select(func.count(Order.id)).where(
+                Order.customer_id == c.id,
+                Order.status == "COMPLETED",
+                Order.is_paid.is_(True),
+            )
+        )
+        discount = db.scalar(
+            select(LoyaltyRule.discount_percent)
+            .where(LoyaltyRule.min_orders <= paid)
+            .order_by(LoyaltyRule.min_orders.desc())
+            .limit(1)
+        )
+        customers.append({**row(c), "paid_orders": paid, "discount": discount or 0})
+    return {
+        "plots": [row(x) for x in db.scalars(select(Plot).order_by(Plot.id))],
+        "bushes": [row(x) for x in db.scalars(select(Bush).order_by(Bush.id))],
+        "varieties": varieties_json(db, True),
+        "batches": batches,
+        "materials": materials_json(db, True),
+        "movements": [
+            row(x)
+            for x in db.scalars(
+                select(MaterialMovement).order_by(
+                    MaterialMovement.moved_on.desc(), MaterialMovement.id.desc()
+                )
+            )
+        ],
+        "templates": templates_json(db, True),
+        "customers": customers,
+        "loyalty": [
+            row(x)
+            for x in db.scalars(select(LoyaltyRule).order_by(LoyaltyRule.min_orders))
+        ],
+    }
+
+
+@router.post("/harvest", dependencies=[Depends(csrf), Depends(once)])
+def harvest(data: dict[str, Any], db: Session = Depends(get_db)):
+    lock_inventory(db)
+    bush = get(db, Bush, data.get("bush_id"))
+    if (
+        data.get("stage") not in ("BUD", "OPEN")
+        or type(data.get("quantity")) is not int
+        or data["quantity"] <= 0
+    ):
+        raise HTTPException(422, "Проверьте количество и стадию")
+    try:
+        args = {"buds" if data["stage"] == "BUD" else "opened": data["quantity"]}
+        return cuts(
+            Harvest(
+                cut_date=data["cut_date"],
+                rows=[Cut(variety_id=bush.variety_id, bush_id=bush.id, **args)],
+            ),
+            db,
+        )
+    except ValueError, KeyError:
+        raise HTTPException(422, "Проверьте дату и количество") from None
+
+
+@router.post("/write-offs", dependencies=[Depends(csrf), Depends(once)])
+def write_off(data: dict[str, Any], db: Session = Depends(get_db)):
+    lock_inventory(db)
+    batch = get(db, CutBatch, data.get("batch_id"))
+    try:
+        qty = int(data["quantity"])
+        day = date.fromisoformat(data["write_off_date"])
+        reason = str(data["reason"]).strip()
+        if qty <= 0 or not reason:
+            raise ValueError()
+    except ValueError, TypeError, KeyError:
+        raise HTTPException(422, "Проверьте дату, причину и количество") from None
+    if type(data["quantity"]) is not int or day < batch.cut_date or day > today():
+        raise HTTPException(422, "Проверьте дату и количество")
+    check_loss(db, batch, qty, data.get("confirmed"))
+    batch.stock -= qty
+    entry = FlowerWriteOff(
+        batch_id=batch.id, quantity=qty, reason=reason, write_off_date=day
+    )
+    db.add(entry)
+    commit(db)
+    return row(entry)
+
+
+@router.post("/movements", dependencies=[Depends(csrf), Depends(once)])
+def movement(data: dict[str, Any], db: Session = Depends(get_db)):
+    lock_inventory(db)
+    material = get(db, Material, data.get("material_id"))
+    try:
+        qty = Decimal(str(data["quantity"]))
+        day = date.fromisoformat(data["moved_on"])
+        kind = data["operation_kind"]
+        price = (
+            Decimal(str(data["purchase_price"]))
+            if kind == "IN" and data.get("purchase_price") is not None
+            else None
+        )
+        if price is not None and (not price.is_finite() or price < 0):
+            raise ValueError()
+        if (
+            day > today()
+            or not qty.is_finite()
+            or qty <= 0
+            or qty != qty.quantize(Decimal("0.001"))
+            or kind not in ("IN", "OUT")
+        ):
+            raise ValueError()
+    except ValueError, TypeError, KeyError, ArithmeticError:
+        raise HTTPException(422, "Проверьте дату и количество") from None
+    if kind == "OUT" and qty > material.stock - held_materials(db).get(material.id, 0):
+        raise HTTPException(409, "Недостаточно свободного остатка")
+    material.stock += qty if kind == "IN" else -qty
+    entry = MaterialMovement(
+        material_id=material.id,
+        operation_kind=kind,
+        quantity=qty,
+        moved_on=day,
+        purchase_price=price,
+        comment=data.get("comment"),
+    )
+    db.add(entry)
+    commit(db)
+    return row(entry)
+
+
+TRANSITIONS = {
+    "CREATED": ("CONFIRMED", "CANCELLED"),
+    "CONFIRMED": ("ASSEMBLING", "CANCELLED"),
+    "ASSEMBLING": ("ASSEMBLED", "CANCELLED"),
+    "ASSEMBLED": ("DELIVERY_PENDING", "COMPLETED", "CANCELLED"),
+    "DELIVERY_PENDING": ("COMPLETED", "CANCELLED"),
+    "COMPLETED": (),
+    "CANCELLED": (),
+}
+
+
+@router.patch("/orders/{id}", dependencies=[Depends(csrf), Depends(once)])
+def patch_order(
     id: int,
-    data: LossInput,
-    db: Session = Depends(get_db),
-    actor: User = Depends(require_seller),
-):
-    return admin_service.loss(id=id, data=data, db=db, actor=actor)
-
-
-@router.get("/materials")
-def materials(db: Session = Depends(get_db)):
-    return admin_service.materials(db=db)
-
-
-@router.post("/materials", dependencies=[Depends(csrf)], status_code=201)
-def add_material(data: MaterialInput, db: Session = Depends(get_db)):
-    return admin_service.add_material(data=data, db=db)
-
-
-@router.get("/materials/{id}/movements")
-def material_movements(
-    id: int,
-    start: date | None = None,
-    end: date | None = None,
-    limit: int = Query(50, ge=1, le=500),
-    offset: int = Query(0, ge=0),
+    data: dict[str, Any],
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
-    return admin_service.material_movements(db, id, start, end, limit, offset)
+    lock_inventory(db)
+    order = get(db, Order, id)
+    original = order.status
+    if original in ("COMPLETED", "CANCELLED"):
+        raise HTTPException(409, "Заказ уже закрыт")
+    new = data.get("status", order.status)
+    if new != order.status and new not in TRANSITIONS[order.status]:
+        raise HTTPException(422, "Недопустимый переход статуса")
+    if "is_paid" in data:
+        if not isinstance(data["is_paid"], bool):
+            raise HTTPException(422, "Некорректный признак оплаты")
+        if order.status in ("COMPLETED", "CANCELLED"):
+            raise HTTPException(422, "Нельзя изменить оплату завершённого заказа")
+        if not data["is_paid"] and original in (
+            "ASSEMBLING",
+            "ASSEMBLED",
+            "DELIVERY_PENDING",
+        ):
+            raise HTTPException(409, "Сборка уже началась")
+        order.is_paid = data["is_paid"]
+    if "desired_date" in data:
+        try:
+            day = date.fromisoformat(data["desired_date"])
+            if day < today():
+                raise ValueError()
+            if day != order.desired_date and order.status != "CREATED":
+                raise HTTPException(409, "Дату согласуют до подтверждения")
+            order.desired_date = day
+        except ValueError, TypeError:
+            raise HTTPException(422, "Некорректная дата") from None
+    if new == "CONFIRMED" and order.status == "CREATED" and order.is_preorder:
+        confirm(db, order)
+    if new == "ASSEMBLING" and order.status != new:
+        if not order.is_paid:
+            raise HTTPException(409, "Отметьте оплату перед сборкой")
+        if order.id in shortages(db):
+            raise HTTPException(
+                409, "Не хватает цветов для сборки с учётом ближайших заказов"
+            )
+        consume(db, order.id, data.get("actual"))
+    if new == "COMPLETED":
+        if not order.is_paid:
+            raise HTTPException(409, "Отметьте оплату заказа")
+        order.completed_at = datetime.now(UTC)
+    changed = new != original
+    order.status = new
+    commit(db)
+    customer = db.get(Customer, order.customer_id) if order.customer_id else None
+    buyer = db.get(User, customer.user_id) if customer and customer.user_id else None
+    labels = {
+        "CONFIRMED": "подтверждён",
+        "ASSEMBLING": "собирается",
+        "ASSEMBLED": "собран",
+        "DELIVERY_PENDING": "готов к выдаче",
+        "COMPLETED": "выполнен",
+        "CANCELLED": "отменён",
+    }
+    if changed and buyer and buyer.telegram_id and buyer.is_active:
+        background.add_task(
+            notify_buyer,
+            buyer.telegram_id,
+            f"Заказ № {order.id} {labels.get(new, new)}.",
+        )
+    return order_json(db, order)
 
 
-@router.post("/materials/{id}/receipts", dependencies=[Depends(csrf)])
-def receipt(
-    id: int,
-    data: ReceiptInput,
-    db: Session = Depends(get_db),
-    actor: User = Depends(require_seller),
-):
-    return admin_service.receipt(id=id, data=data, db=db, actor=actor)
+MODELS = {
+    "plots": Plot,
+    "bushes": Bush,
+    "varieties": FlowerVariety,
+    "materials": Material,
+    "templates": BouquetTemplate,
+    "loyalty": LoyaltyRule,
+}
+WRITABLE = {
+    k: {c.name for c in v.__table__.columns} - {"id"} for k, v in MODELS.items()
+}
 
 
-@router.get("/material-norms")
-def norms(db: Session = Depends(get_db)):
-    return admin_service.norms(db=db)
+def validate_resource(db, resource, vals, obj=None):
+    if resource == "bushes":
+        year = vals.get("planted_year")
+        if year is not None and (
+            type(year) is not int or not 1800 <= year <= today().year
+        ):
+            raise HTTPException(422, "Проверьте год посадки")
+        if vals.get("is_active", getattr(obj, "is_active", True)):
+            try:
+                x, y = [
+                    Decimal(str(vals.get(k, getattr(obj, k, None))))
+                    for k in ("x_norm", "y_norm")
+                ]
+                if not 0 <= x <= 1 or not 0 <= y <= 1:
+                    raise ValueError()
+            except ArithmeticError, ValueError:
+                raise HTTPException(422, "Выберите точку на карте") from None
+            if db.scalar(
+                select(Bush.id).where(
+                    Bush.id != getattr(obj, "id", 0),
+                    Bush.is_active.is_(True),
+                    func.abs(Bush.x_norm - x) < Decimal(".018"),
+                    func.abs(Bush.y_norm - y) < Decimal(".028"),
+                )
+            ):
+                raise HTTPException(409, "Место уже занято")
+    if resource == "materials" and vals.get("category") not in (
+        None,
+        "PAPER",
+        "FILM",
+        "RIBBON",
+        "OTHER",
+    ):
+        raise HTTPException(422, "Укажите назначение материала")
+    if resource == "varieties" and vals.get("expected_on") == "":
+        vals["expected_on"] = None
+    for field in ("name", "kind", "unit", "color_group", "code"):
+        if field in vals and (
+            not isinstance(vals[field], str) or not vals[field].strip()
+        ):
+            raise HTTPException(422, "Заполните обязательные поля")
+    if vals.get("photo_url") and not str(vals["photo_url"]).startswith(
+        ("/api/v1/media/public/", "/assets/")
+    ):
+        raise HTTPException(422, "Загрузите фотографию")
+    for field in (
+        "unit_price",
+        "per_bouquet",
+        "stock",
+        "discount_percent",
+        "expected_buds",
+        "expected_open",
+        "min_orders",
+    ):
+        if field in vals:
+            try:
+                num = Decimal(str(vals[field]))
+                if (
+                    not num.is_finite()
+                    or num < 0
+                    or (field == "per_bouquet" and not num)
+                ):
+                    raise ValueError()
+                if (
+                    field in ("expected_buds", "expected_open", "min_orders")
+                    and int(num) != num
+                ):
+                    raise ValueError()
+            except ValueError, ArithmeticError:
+                raise HTTPException(422, "Проверьте числовые поля") from None
 
 
-@router.get("/customers")
-def customers(db: Session = Depends(get_db)):
-    return admin_service.customers(db=db)
+def apply_template(db, template, data):
+    if "flowers" in data and not data["flowers"]:
+        raise HTTPException(422, "Добавьте цветы в состав букета")
+    if (
+        template.published
+        and "flowers" not in data
+        and not db.scalar(
+            select(BouquetTemplateFlower.id).where(
+                BouquetTemplateFlower.template_id == template.id
+            )
+        )
+    ):
+        raise HTTPException(422, "Пустой букет нельзя опубликовать")
+    if "flowers" in data:
+        for x in db.scalars(
+            select(BouquetTemplateFlower).where(
+                BouquetTemplateFlower.template_id == template.id
+            )
+        ).all():
+            db.delete(x)
+        db.flush()
+        for x in data["flowers"]:
+            if (
+                type(x["quantity"]) is not int
+                or x["quantity"] <= 0
+                or x["stage"] not in ("BUD", "OPEN")
+            ):
+                raise HTTPException(422, "Некорректный состав букета")
+            db.add(
+                BouquetTemplateFlower(
+                    template_id=template.id,
+                    variety_id=x["variety_id"],
+                    stage=x["stage"],
+                    quantity=x["quantity"],
+                )
+            )
+    if "materials" in data:
+        for x in db.scalars(
+            select(BouquetTemplateMaterial).where(
+                BouquetTemplateMaterial.template_id == template.id
+            )
+        ).all():
+            db.delete(x)
+        db.flush()
+        for x in data["materials"]:
+            if Decimal(str(x["quantity"])) <= 0:
+                raise HTTPException(422, "Некорректный состав букета")
+            db.add(
+                BouquetTemplateMaterial(
+                    template_id=template.id,
+                    material_id=x["material_id"],
+                    quantity=x["quantity"],
+                )
+            )
 
 
-@router.post("/users/{id}/verify-phone", dependencies=[Depends(csrf)])
-def verify_phone(
-    id: int,
-    data: dict,
-    db: Session = Depends(get_db),
-    actor: User = Depends(require_seller),
-):
-    return admin_service.verify_phone(id=id, data=data, db=db, actor=actor)
+@router.post("/{resource}", dependencies=[Depends(csrf), Depends(once)])
+def add(resource: str, data: dict[str, Any], db: Session = Depends(get_db)):
+    model = MODELS.get(resource)
+    if not model:
+        raise HTTPException(404, "Раздел не найден")
+    lock_inventory(db)
+    vals = {k: v for k, v in data.items() if k in WRITABLE[resource]}
+    if resource in ("plots", "bushes", "varieties", "materials") and not vals.get(
+        "code"
+    ):
+        prefix = {"bushes": "К", "materials": "М", "plots": "У", "varieties": "С"}[
+            resource
+        ]
+        num = (db.scalar(select(func.max(model.id))) or 0) + 1
+        while db.scalar(select(model.id).where(model.code == f"{prefix}{num:03}")):
+            num += 1
+        vals["code"] = f"{prefix}{num:03}"
+    validate_resource(db, resource, vals)
+    try:
+        obj = model(**vals)
+        db.add(obj)
+        db.flush()
+        if resource == "templates":
+            apply_template(db, obj, data)
+        commit(db)
+        return row(obj)
+    except TypeError, ValueError, KeyError, ArithmeticError, IntegrityError:
+        db.rollback()
+        raise HTTPException(422, "Проверьте заполнение полей") from None
 
 
-from .schemas import NormInput, TemplateInput
+@router.patch("/{resource}/{id}", dependencies=[Depends(csrf), Depends(once)])
+def patch(resource: str, id: int, data: dict[str, Any], db: Session = Depends(get_db)):
+    model = MODELS.get(resource)
+    if not model:
+        raise HTTPException(404, "Раздел не найден")
+    lock_inventory(db)
+    obj = get(db, model, id)
+    validate_resource(db, resource, data, obj)
+    if resource == "materials" and "stock" in data:
+        raise HTTPException(422, "Изменяйте остаток через движение материалов")
+    try:
+        for k, v in data.items():
+            if k in WRITABLE[resource]:
+                setattr(obj, k, v)
+        if resource == "templates":
+            apply_template(db, obj, data)
+        commit(db)
+        return row(obj)
+    except TypeError, ValueError, KeyError, ArithmeticError, IntegrityError:
+        db.rollback()
+        raise HTTPException(422, "Проверьте заполнение полей") from None
 
 
-@router.get("/bouquets")
-def admin_bouquets(db: Session = Depends(get_db)):
-    return admin_service.admin_bouquets(db=db)
-
-
-@router.post("/bouquets", dependencies=[Depends(csrf)], status_code=201)
-def add_bouquet(data: TemplateInput, db: Session = Depends(get_db)):
-    return admin_service.add_bouquet(data=data, db=db)
-
-
-@router.post("/material-norms", dependencies=[Depends(csrf)], status_code=201)
-def add_norm(data: NormInput, db: Session = Depends(get_db)):
-    return admin_service.add_norm(data=data, db=db)
-
-
-from .schemas import SettingsInput
-
-
-@router.get("/settings")
-def settings(db: Session = Depends(get_db)):
-    return admin_service.settings(db=db)
-
-
-@router.patch("/settings", dependencies=[Depends(csrf)])
-def update_settings(data: SettingsInput, db: Session = Depends(get_db)):
-    return admin_service.update_settings(data=data, db=db)
-
-
-@router.patch("/material-norms/{id}", dependencies=[Depends(csrf)])
-def update_norm(id: int, data: NormInput, db: Session = Depends(get_db)):
-    return admin_service.update_norm(id=id, data=data, db=db)
-
-
-from .schemas import CustomerInput
-
-
-@router.post("/customers", dependencies=[Depends(csrf)], status_code=201)
-def add_customer(data: CustomerInput, db: Session = Depends(get_db)):
-    return admin_service.add_customer(data=data, db=db)
-
-
-@router.post("/forecasts/{id}/close", dependencies=[Depends(csrf)])
-def close_forecast(
-    id: int, db: Session = Depends(get_db), actor: User = Depends(require_seller)
-):
-    return admin_service.close_forecast(id=id, db=db, actor=actor)
-
-
-from .schemas import LoyaltyRuleInput
-
-
-@router.get("/loyalty-rules")
-def get_loyalty_rules(db: Session = Depends(get_db)):
-    return admin_service.get_loyalty_rules(db=db)
-
-
-@router.put("/loyalty-rules", dependencies=[Depends(csrf)])
-def set_loyalty_rules(data: list[LoyaltyRuleInput], db: Session = Depends(get_db)):
-    return admin_service.set_loyalty_rules(data=data, db=db)
-
-
-@router.get("/dashboard")
-def dashboard(db: Session = Depends(get_db)):
-    return admin_service.dashboard(db=db)
-
-
-from .schemas import SeasonPlanInput
-
-
-@router.get("/season-plans")
-def season_plans(db: Session = Depends(get_db)):
-    return admin_service.season_plans(db=db)
-
-
-@router.post("/season-plans", dependencies=[Depends(csrf)], status_code=201)
-def approve_season_plan(
-    data: SeasonPlanInput,
-    db: Session = Depends(get_db),
-    actor: User = Depends(require_seller),
-):
-    return admin_service.approve_season_plan(data=data, db=db, actor=actor)
-
-
-@router.patch("/bouquets/{id}", dependencies=[Depends(csrf)])
-def update_bouquet(id: int, data: TemplateInput, db: Session = Depends(get_db)):
-    return admin_service.update_bouquet(id=id, data=data, db=db)
-
-
-@router.patch("/plots/{id}", dependencies=[Depends(csrf)])
-def edit_plot(id: int, data: PlotInput, db: Session = Depends(get_db)):
-    return admin_service.edit_plot(id=id, data=data, db=db)
-
-
-@router.patch("/bushes/{id}", dependencies=[Depends(csrf)])
-def edit_bush(id: int, data: BushInput, db: Session = Depends(get_db)):
-    return admin_service.edit_bush(id=id, data=data, db=db)
-
-
-@router.patch("/forecasts/{id}", dependencies=[Depends(csrf)])
-def edit_forecast(id: int, data: ForecastInput, db: Session = Depends(get_db)):
-    return admin_service.edit_forecast(id=id, data=data, db=db)
-
-
-@router.patch("/materials/{id}", dependencies=[Depends(csrf)])
-def edit_material(id: int, data: MaterialInput, db: Session = Depends(get_db)):
-    return admin_service.edit_material(id=id, data=data, db=db)
+@router.delete("/loyalty/{id}", dependencies=[Depends(csrf), Depends(once)])
+def delete_loyalty(id: int, db: Session = Depends(get_db)):
+    db.delete(get(db, LoyaltyRule, id))
+    commit(db)
+    return {"ok": True}

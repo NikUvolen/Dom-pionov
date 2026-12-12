@@ -40,16 +40,10 @@ const colorGroup = computed(() =>
 const russianName = computed(() => props.variety.nameRu || props.variety.name);
 const originalName = computed(() => confirmedOriginalName(props.variety));
 const stageInfo = computed(() => stageAvailabilityFor(props.variety, stage.value));
-const canOrder = computed(() => stageInfo.value.status !== 'UNAVAILABLE');
-const maxQuantity = computed(() => {
-  const limit = stageInfo.value.stock + stageInfo.value.preorder;
-  return limit > 0 ? limit : 0;
-});
+const canOrder = computed(() => true);
 
 watch([stage, () => props.variety.stage_availability, () => props.variety.available], () => {
-  if (maxQuantity.value > 0 && quantity.value > maxQuantity.value) {
-    quantity.value = maxQuantity.value;
-  } else if (quantity.value < 1) {
+  if (quantity.value < 1) {
     quantity.value = 1;
   }
 });
@@ -75,7 +69,7 @@ function decrease() {
 
 function increase() {
   if (!canOrder.value) return;
-  if (maxQuantity.value > 0 && quantity.value >= maxQuantity.value) return;
+  if (quantity.value >= 10000) return;
   quantity.value += 1;
 }
 
@@ -168,7 +162,7 @@ function submit() {
             'is-unavailable': stageInfo.status === 'UNAVAILABLE',
           }"
         >
-          {{ availabilityLabel(stageInfo) }}
+          {{ availabilityLabel(stageInfo) }}<span v-if="stageInfo.status === 'UNAVAILABLE'"> · можно оформить предзаказ</span>
         </p>
 
         <div class="variety-price-row">
@@ -191,7 +185,7 @@ function submit() {
               type="button"
               class="qty-btn"
               aria-label="Увеличить количество"
-              :disabled="!canOrder || (maxQuantity > 0 && quantity >= maxQuantity)"
+              :disabled="quantity >= 10000"
               @click="increase"
             >
               +

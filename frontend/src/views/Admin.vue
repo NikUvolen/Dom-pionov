@@ -1,32 +1,2157 @@
 <script setup lang="ts">
-import ReportRuns from '../components/ReportRuns.vue';
-import ArchiveSales from '../components/ArchiveSales.vue';
-import InlineVariety from '../components/InlineVariety.vue';import InlinePlant from '../components/InlinePlant.vue';import MaterialMovements from '../components/MaterialMovements.vue';import ReferencePanel from '../components/ReferencePanel.vue';import { computed, onMounted, reactive, ref, watch } from 'vue';import {initialAdminTab} from '../admin-route.mjs';import {label,money} from '../format';import { useRoute } from 'vue-router';import { request } from '../api.mjs';import ReportChart from '../components/ReportChart.vue';import DataTable from '../components/DataTable.vue';import ManualOrder from '../components/ManualOrder.vue';import SettingsPanel from '../components/SettingsPanel.vue';import TemplatesPanel from '../components/TemplatesPanel.vue';import ReviewModeration from '../components/ReviewModeration.vue';import SeasonAndLoyalty from '../components/SeasonAndLoyalty.vue';import SeasonPlanning from '../components/SeasonPlanning.vue';import EditReference from '../components/EditReference.vue';import EditOrder from '../components/EditOrder.vue';import EditVariety from '../components/EditVariety.vue';import type {User} from '../types';
-type Row=Record<string,any>;const route=useRoute();const nav=[['dashboard','Главная'],['planning','Планирование'],['inventory','Цветы и срезка'],['orders','Заказы'],['materials','Расходные материалы'],['customers','Клиенты'],['notifications','Сообщения'],['reports','Отчёты'],['archive','Архив продаж'],['recommendations','История подбора букетов'],['references','Справочники'],['settings','Настройки']] as const;const section=computed(()=>String(route.params.section||'dashboard'));const title=computed(()=>nav.find(n=>n[0]===section.value)?.[1]||'Панель хозяйства');const user=ref<User|null>(null),data=ref<any>(null),error=ref(''),message=ref(''),loading=ref(true),busy=ref(false),sub=ref(initialAdminTab(section.value)),date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Irkutsk'});const navExpanded=ref(false);
-watch(section,()=>{navExpanded.value=false;});
-const formatPercent=(value:string|number|null|undefined)=>value==null?'—':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(value))+' %';
-const icons:Record<string,string>={dashboard:'M3 11 12 3l9 8v9h-6v-6H9v6H3z',planning:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 10h16',inventory:'M12 21v-9 M12 14C4 14 4 7 4 7c5 0 8 2 8 7 M12 12c0-6 4-8 8-8 0 5-2 8-8 8',orders:'M5 7h14l-1 13H6z M9 7a3 3 0 0 1 6 0',materials:'M4 7 12 3l8 4v10l-8 4-8-4z M4 7l8 4 8-4 M12 11v10',customers:'M16 20v-2a4 4 0 0 0-8 0v2 M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8',notifications:'M4 5h16v12H9l-5 4z',archive:'M4 5h16v15H4z M4 9h16 M10 13h4',reports:'M4 20h16 M6 17v-6 M12 17V5 M18 17V9',recommendations:'M12 4a8 8 0 1 1-8 8 M4 4v5h5 M12 8v4l3 2',references:'M4 4h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4z M13 7a3 3 0 0 1 3-3h4v13h-4a3 3 0 0 0-3 3',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2'};
-const paths:Record<string,string>={dashboard:'/admin/dashboard',planning:'/admin/settings',inventory:'/admin/inventory',orders:'/orders',materials:'/admin/materials',customers:'/admin/customers',notifications:'/admin/notifications',reports:'/admin/reports',archive:'/admin/settings',recommendations:'/admin/recommendations',settings:'/admin/settings',references:'/admin/varieties',bouquets:'/admin/bouquets',reviews:'/admin/reviews',varieties:'/admin/varieties',plots:'/admin/plots',bushes:'/admin/bushes',forecasts:'/admin/forecasts',batches:'/admin/batches'};
-const activePath=computed(()=>section.value==='planning'?'settings':section.value==='inventory'?sub.value:(section.value==='settings'||section.value==='references')?sub.value:section.value);
-const referenceSearch=reactive<Record<string,string>>({});
-const referenceData=reactive<Record<string,Row[]>>({colors:[], 'material-kinds':[], 'measurement-units':[]});
-const varieties=ref<Row[]>([]),plots=ref<Row[]>([]),bushes=ref<Row[]>([]),customers=ref<Row[]>([]),materials=ref<Row[]>([]);const form=reactive<Row>({}),selected=ref<Row|null>(null),status=ref(''),amount=ref(''),method=ref('CASH'),reason=ref(''),file=ref<File|null>(null);
-const fields:Record<string,{name:string;label:string;type?:string;required?:boolean}[]>={varieties:[{name:'name',label:'Название',required:true},{name:'color',label:'Цвет',required:true},{name:'price',label:'Цена за стебель',type:'number',required:true},{name:'description',label:'Описание'},{name:'photo_url',label:'Ссылка на фото'}],plots:[{name:'code',label:'Код участка',required:true},{name:'note',label:'Примечание'}],bushes:[{name:'code',label:'Код куста',required:true},{name:'plot_id',label:'Участок',type:'number',required:true},{name:'variety_id',label:'Сорт',type:'number',required:true}],forecasts:[{name:'variety_id',label:'Сорт',type:'number',required:true},{name:'stage',label:'Стадия'},{name:'quantity',label:'Прогноз стеблей',type:'number',required:true},{name:'start_date',label:'Начало периода',type:'date',required:true},{name:'end_date',label:'Конец периода',type:'date',required:true}],batches:[{name:'variety_id',label:'Сорт',type:'number',required:true},{name:'plot_id',label:'Участок',type:'number'},{name:'bush_id',label:'Куст',type:'number'},{name:'stage',label:'Стадия',required:true},{name:'quantity',label:'Количество',type:'number',required:true},{name:'cut_date',label:'Дата срезки',type:'date',required:true}],materials:[{name:'name',label:'Название',required:true},{name:'kind_id',label:'Вид материала',type:'number',required:true},{name:'color_id',label:'Цвет',type:'number'},{name:'unit_id',label:'Единица',type:'number',required:true},{name:'sale_price',label:'Цена продажи, ₽',type:'number',required:true}]};
-async function loadReferences(){if(user.value?.role!=='SELLER')return;await Promise.all(Object.keys(referenceData).map(async key=>{try{referenceData[key]=await request(`/admin/references/${key}?active=true`)}catch{referenceData[key]=[]}}));const results=await Promise.allSettled([request('/admin/varieties'),request('/admin/plots'),request('/admin/bushes'),request('/admin/customers'),request('/catalog/materials')]);if(results[0].status==='fulfilled')varieties.value=results[0].value;if(results[1].status==='fulfilled')plots.value=results[1].value;if(results[2].status==='fulfilled')bushes.value=results[2].value;if(results[3].status==='fulfilled')customers.value=results[3].value;if(results[4].status==='fulfilled')materials.value=results[4].value;}
-async function load(){loading.value=true;error.value='';try{if(!user.value)user.value=await request('/auth/me');if(user.value?.role!=='SELLER')throw Error('Доступ к панели только для продавца.');let path=paths[activePath.value];if(!path && section.value==='references'){data.value=[];return;}if(!path)throw Error('Раздел не найден.');if(section.value==='reports'||section.value==='archive'||section.value==='planning'||(section.value==='references'&&['bouquets','norms'].includes(sub.value))){data.value=[];return;}data.value=await request(path);}catch(e){error.value=(e as Error).message;data.value=null;}finally{loading.value=false;}}
-async function refreshAll(){await Promise.all([load(),loadReferences()]);}
-function matching(rows:Row[],name:string){const q=(referenceSearch[name]||'').trim().toLocaleLowerCase();return q?rows.filter(row=>String(row.name||row.code||'').toLocaleLowerCase().includes(q)):rows;}
-function fieldOptions(name:string){if(name==='variety_id')return varieties.value;if(name==='plot_id'){if(activePath.value==='batches'&&form.variety_id){const vid=Number(form.variety_id);return plots.value.filter(p=>bushes.value.some(b=>b.variety_id===vid&&b.plot_id===p.id&&b.active!==false));}return plots.value;}if(name==='bush_id'){if(activePath.value==='batches'){return bushes.value.filter(b=>b.active!==false&&(!form.variety_id||b.variety_id===Number(form.variety_id))&&(!form.plot_id||b.plot_id===Number(form.plot_id)));}return bushes.value;}return [];}
-onMounted(async()=>{await load();await loadReferences();});watch(section,()=>{sub.value=initialAdminTab(section.value);selected.value=null;Object.keys(form).forEach(k=>delete form[k]);load();});watch(sub,()=>{selected.value=null;Object.keys(form).forEach(k=>delete form[k]);load();});
-watch(()=>form.variety_id,()=>{if(activePath.value!=='batches')return;if(form.plot_id&&!fieldOptions('plot_id').some(p=>p.id===Number(form.plot_id)))form.plot_id='';if(form.bush_id&&!fieldOptions('bush_id').some(b=>b.id===Number(form.bush_id)))form.bush_id='';});
-watch(()=>form.plot_id,()=>{if(activePath.value!=='batches')return;if(form.bush_id&&!fieldOptions('bush_id').some(b=>b.id===Number(form.bush_id)))form.bush_id='';});
-watch(()=>form.bush_id,val=>{if(activePath.value!=='batches'||!val)return;const bush=bushes.value.find(b=>b.id===Number(val));if(bush&&!form.plot_id)form.plot_id=bush.plot_id;});
-async function action(path:string,body:unknown,methodName='POST',headers:Record<string,string>={}){busy.value=true;error.value='';message.value='';try{await request(path,{method:methodName,headers,body:body instanceof FormData?body:JSON.stringify(body)});message.value='Изменения сохранены.';await refreshAll();}catch(e){error.value=(e as Error).message;}finally{busy.value=false;}}
-async function add(){const body:Row={};for(const f of fields[activePath.value]||[]){if(form[f.name]!==''&&form[f.name]!==undefined)body[f.name]=f.type==='number'?Number(form[f.name]):form[f.name];}await action(paths[activePath.value]!,body);}
-const keys=new Map<string,string>(); function idempotency(kind:string){const fingerprint=JSON.stringify([kind,selected.value?.id,amount.value,method.value,reason.value]);if(!keys.has(fingerprint))keys.set(fingerprint,crypto.randomUUID());return keys.get(fingerprint)!;}
-function upload(){if(!selected.value||!file.value)return;const fd=new FormData();fd.append('file',file.value);action(`/orders/${selected.value.id}/photos`,fd);}
-const columns=computed(()=>Array.isArray(data.value)&&data.value.length?Object.keys(data.value[0]).filter(k=>typeof data.value[0][k]!=='object').slice(0,7):[]);
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { request } from "../api.mjs";
+import { date, money } from "../format";
+import BouquetComposition from "../owner/BouquetComposition.vue";
+import DateInput from "../owner/DateInput.vue";
+import PhotoUpload from "../owner/PhotoUpload.vue";
+import RevenueChart from "../owner/RevenueChart.vue";
+import "../owner/owner.css";
+
+type Row = Record<string, any>;
+const route = useRoute();
+const nav = [
+  ["dashboard", "Главная", "⌂"],
+  ["orders", "Заказы", "▤"],
+  ["garden", "Мой сад", "♧"],
+  ["assortment", "Ассортимент", "✿"],
+  ["customers", "Клиенты", "♙"],
+  ["reports", "Отчёты", "▥"],
+];
+const section = computed(() =>
+  nav.some((n) => n[0] === route.params.section)
+    ? String(route.params.section)
+    : "dashboard",
+);
+const title = computed(
+  () => nav.find((n) => n[0] === section.value)?.[1] || "Главная",
+);
+const tabs: Record<string, string[]> = {
+  garden: ["Карта сада", "Остатки", "Журнал срезки"],
+  orders: ["Активные", "Предзаказы", "Выполненные", "Отменённые"],
+  assortment: ["Сорта и цены", "Готовые букеты", "Материалы"],
+  customers: ["Список клиентов", "Скидки"],
+  reports: ["План на сезон", "План-факт", "Аналитический отчёт"],
+};
+const sub = ref(0),
+  state = ref<Row>({
+    plots: [],
+    bushes: [],
+    varieties: [],
+    batches: [],
+    materials: [],
+    movements: [],
+    templates: [],
+    customers: [],
+    loyalty: [],
+  }),
+  orders = ref<Row[]>([]),
+  user = ref<Row | null>(null),
+  loading = ref(true),
+  busy = ref(false),
+  error = ref(""),
+  message = ref(""),
+  selected = ref<Row | null>(null),
+  modal = ref(""),
+  form = reactive<Row>({}),
+  harvest = reactive<Row>({ cut_date: today(), quantity: 1, stage: "BUD" }),
+  position = ref({ x: 0.5, y: 0.5 });
+const currentYear = new Date().getFullYear(),
+  plan = ref<Row | null>(null),
+  report = ref<Row | null>(null),
+  period = reactive({ start_date: `${currentYear}-01-01`, end_date: today() }),
+  planForm = reactive<Row>({
+    year: currentYear,
+    start_date: `${currentYear}-01-01`,
+    end_date: `${currentYear}-12-31`,
+    planned_revenue: 0,
+  });
+const mockParam = new URLSearchParams(location.search).get("mockup");
+if (import.meta.env.DEV && mockParam === "0")
+  sessionStorage.removeItem("mockup");
+const isMock =
+  import.meta.env.DEV &&
+  (mockParam === "1" || sessionStorage.getItem("mockup") === "1");
+if (isMock) sessionStorage.setItem("mockup", "1");
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const statuses: Record<string, string> = {
+  CREATED: "Новый",
+  CONFIRMED: "Подтверждён",
+  ASSEMBLING: "Собирается",
+  ASSEMBLED: "Готов к выдаче",
+  DELIVERY_PENDING: "Ожидает выдачи",
+  COMPLETED: "Выполнен",
+  CANCELLED: "Отменён",
+  BUD: "Бутон",
+  OPEN: "Раскрытый",
+  IN: "Поступление",
+  OUT: "Расход",
+  PICKUP: "Самовывоз",
+  TAXI: "Такси",
+  WEB: "Сайт",
+  PHONE: "Телефон",
+  MESSENGER: "Мессенджер",
+  RIBBON: "Лента",
+  PAPER: "Бумага",
+  FILM: "Плёнка",
+  OTHER: "Другое",
+};
+function label(v: any) {
+  return statuses[String(v)] || String(v ?? "—");
+}
+function entity(key: string, id: any) {
+  return state.value[key]?.find((r: Row) => r.id === Number(id));
+}
+function vname(id: any) {
+  return entity("varieties", id)?.name || "—";
+}
+function pname(id: any) {
+  const p = entity("plots", id);
+  return p?.name || p?.code || "—";
+}
+function mname(id: any) {
+  return entity("materials", id)?.name || "—";
+}
+function resetForm(values: Row = {}) {
+  Object.keys(form).forEach((k) => delete form[k]);
+  Object.assign(form, values);
+}
+function close() {
+  error.value = "";
+  modal.value = "";
+  selected.value = null;
+  resetForm();
+}
+function open(kind: string, row?: Row) {
+  if (kind === "material" && row)
+    row = {
+      ...row,
+      kind: label(row.kind),
+      category: row.category || row.kind_code,
+    };
+  error.value = "";
+  message.value = "";
+  modal.value = kind;
+  selected.value = row || null;
+  resetForm(
+    row
+      ? JSON.parse(JSON.stringify(row))
+      : (
+          {
+            variety: {
+              name: "",
+              color_group: "",
+              unit_price: 0,
+              description: "",
+              priority: false,
+              active: true,
+            },
+            material: {
+              name: "",
+              kind: "Лента",
+              category: "RIBBON",
+              per_bouquet: 1,
+              color: "#f2cad7",
+              unit: "шт.",
+              unit_price: 0,
+              stock: 0,
+              active: true,
+            },
+            template: {
+              name: "",
+              description: "",
+              published: false,
+              flowers: [],
+              materials: [],
+            },
+            loyalty: { min_orders: 1, discount_percent: 0 },
+            manual: {
+              recipient_name: "",
+              recipient_phone: "",
+              desired_date: today(),
+              fulfillment: "PICKUP",
+              channel: "PHONE",
+              is_preorder: false,
+              flowers: [
+                {
+                  variety_id: state.value.varieties.find((v: Row) => v.active)
+                    ?.id,
+                  stage: "BUD",
+                  quantity: 1,
+                },
+              ],
+              materials: [],
+            },
+            writeoff: { write_off_date: today(), quantity: 1, reason: "" },
+            movement: {
+              material_id: state.value.materials[0]?.id,
+              moved_on: today(),
+              operation_kind: "IN",
+              quantity: 1,
+              comment: "",
+            },
+            plant: {
+              plot_id: state.value.plots[0]?.id,
+              variety_id: state.value.varieties[0]?.id,
+              is_active: true,
+              x_norm: position.value.x,
+              y_norm: position.value.y,
+            },
+          } as Row
+        )[kind] || {},
+  );
+}
+async function load() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const [me, s, o] = await Promise.all([
+      request("/auth/me"),
+      request("/admin/state"),
+      request("/orders"),
+    ]);
+    if (me.role !== "SELLER")
+      throw Error("Раздел доступен владельцу хозяйства");
+    user.value = me;
+    state.value = s;
+    orders.value = o;
+    await loadReports();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    loading.value = false;
+  }
+}
+let reportRequest = 0;
+const readingPlan = ref(false);
+async function loadReports() {
+  const version = ++reportRequest;
+  if (!["reports", "dashboard"].includes(section.value)) return;
+  try {
+    const year = section.value === "dashboard" ? currentYear : planForm.year;
+    readingPlan.value = true;
+    const res = await request("/admin/plan?year=" + year);
+    if (version !== reportRequest) return;
+    plan.value = res;
+    Object.assign(planForm, plan.value);
+    planRows.value = plan.value?.lines.map((l: Row) => ({ ...l })) || [];
+    if (section.value === "reports") await preview();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    if (version === reportRequest) readingPlan.value = false;
+  }
+}
+async function preview() {
+  try {
+    error.value = "";
+    report.value = await request(
+      "/admin/report?start_date=" +
+        period.start_date +
+        "&end_date=" +
+        period.end_date,
+    );
+  } catch (e) {
+    error.value = (e as Error).message;
+  }
+}
+const pending = new Map<string, string>();
+async function action(
+  path: string,
+  body: any,
+  method = "POST",
+  after?: () => void,
+) {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  message.value = "";
+  const signature = method + path + JSON.stringify(body);
+  const token = pending.get(signature) || crypto.randomUUID();
+  pending.set(signature, token);
+  try {
+    await request(path, {
+      method,
+      headers: { "X-Operation": token },
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    });
+    pending.delete(signature);
+    message.value = "Изменения сохранены";
+    after?.();
+    await load();
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+async function saveResource(resource: string, kind: string) {
+  const body = { ...form };
+  delete body.id;
+  delete body.available;
+  delete body.price;
+  delete body.color_ref;
+  delete body.sale_price;
+  delete body.visualProfile;
+  delete body.color;
+  delete body.availability;
+  delete body.paid_orders;
+  if (kind === "material") {
+    body.color = form.color;
+    body.kind = label(form.kind);
+    body.category = form.category || form.kind;
+    if (selected.value) delete body.stock;
+  }
+  if (kind === "template") {
+    body.flowers = (body.flowers || []).map((x: Row) => ({
+      variety_id: Number(x.variety_id),
+      stage: x.stage,
+      quantity: Number(x.quantity),
+    }));
+    body.materials = (body.materials || []).map((x: Row) => ({
+      material_id: Number(x.material_id),
+      quantity: Number(x.quantity),
+    }));
+  }
+  await action(
+    `/admin/${resource}${selected.value ? "/" + selected.value.id : ""}`,
+    body,
+    selected.value ? "PATCH" : "POST",
+    close,
+  );
+}
+async function upload(file: File) {
+  const data = new FormData();
+  data.append("file", file);
+  busy.value = true;
+  error.value = "";
+  try {
+    const res = await request("/admin/photo", { method: "POST", body: data });
+    form.photo_url = res.photo_url;
+    message.value = "Фото загружено";
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+async function orderPhoto(file: File) {
+  if (!selected.value) return;
+  const data = new FormData();
+  data.append("file", file);
+  await action(`/admin/orders/${selected.value.id}/photo`, data, "POST", close);
+}
+async function patchOrder(patch: Row) {
+  if (selected.value)
+    await action(`/admin/orders/${selected.value.id}`, patch, "PATCH", close);
+}
+function selectedBush(row: Row) {
+  selected.value = row;
+  moving.value = false;
+  message.value = "";
+}
+function mapClick(event: MouseEvent) {
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  position.value = {
+    x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)),
+    y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height)),
+  };
+  if (moving.value && selected.value) {
+    Object.assign(selected.value, {
+      x_norm: position.value.x,
+      y_norm: position.value.y,
+    });
+    moving.value = false;
+    message.value = "Выбрано новое место. Сохраните куст.";
+  } else {
+    selected.value = null;
+    open("plant");
+  }
+}
+async function saveBush() {
+  if (!selected.value) return;
+  await action(
+    `/admin/bushes/${selected.value.id}`,
+    {
+      x_norm: selected.value.x_norm,
+      y_norm: selected.value.y_norm,
+      planted_year: selected.value.planted_year || null,
+      variety_id: Number(selected.value.variety_id),
+      plot_id: Number(selected.value.plot_id),
+      is_active: selected.value.is_active,
+    },
+    "PATCH",
+    () => {
+      selected.value = null;
+    },
+  );
+}
+
+async function saveManual() {
+  await action(
+    "/orders",
+    {
+      items: [
+        {
+          kind: form.template_id ? "READY" : "CUSTOM",
+          source: "MANUAL",
+          template_id: form.template_id || null,
+          flowers: form.template_id ? [] : form.flowers,
+          materials: form.template_id ? [] : form.materials,
+        },
+      ],
+      fulfillment: form.fulfillment,
+      desired_date: form.desired_date,
+      recipient_name: form.recipient_name,
+      recipient_phone: form.recipient_phone,
+      comment: form.comment || "",
+      channel: form.channel,
+      is_preorder: form.is_preorder,
+    },
+    "POST",
+    close,
+  );
+}
+async function savePlan() {
+  if (readingPlan.value || plan.value?.year !== planForm.year) return;
+  await action(
+    "/admin/plan",
+    {
+      year: Number(planForm.year),
+      start_date: planForm.start_date,
+      end_date: planForm.end_date,
+      planned_revenue: planRows.value.length
+        ? 0
+        : Number(planForm.planned_revenue),
+      lines: planRows.value.map((r) => ({
+        variety_id: r.variety_id,
+        quantity: r.quantity,
+      })),
+    },
+    "PUT",
+  );
+}
+const visibleOrders = computed(() =>
+  orders.value.filter(
+    (o) =>
+      (!pickup.value || o.desired_date === pickup.value) &&
+      (sub.value === 0
+        ? !["COMPLETED", "CANCELLED"].includes(o.status) && !o.is_preorder
+        : sub.value === 1
+          ? o.is_preorder && !["COMPLETED", "CANCELLED"].includes(o.status)
+          : sub.value === 2
+            ? o.status === "COMPLETED"
+            : o.status === "CANCELLED"),
+  ),
+);
+const upcoming = computed(() =>
+  orders.value
+    .filter((o) => !["COMPLETED", "CANCELLED"].includes(o.status))
+    .sort((a, b) =>
+      String(a.desired_date).localeCompare(String(b.desired_date)),
+    )
+    .slice(0, 5),
+);
+const stock = computed(() => {
+  const map = new Map<string, Row>();
+  for (const b of state.value.batches) {
+    const k = `${b.variety_id}-${b.stage}`;
+    const r = map.get(k) || {
+      variety_id: b.variety_id,
+      stage: b.stage,
+      stock: 0,
+      available: 0,
+    };
+    r.stock += Number(b.stock);
+    r.available += Number(b.available ?? b.stock);
+    map.set(k, r);
+  }
+  return [...map.values()];
+});
+const activeOrders = computed(
+  () =>
+    orders.value.filter((o) => !["COMPLETED", "CANCELLED"].includes(o.status))
+      .length,
+);
+const mockRows = [1, 2, "…", "N"];
+const display = (rows: Row[]): Row[] =>
+  isMock
+    ? mockRows.map((n, i) => ({
+        ...rows[i % Math.max(rows.length, 1)],
+        _mock: n,
+        id: rows[i % Math.max(rows.length, 1)]?.id ?? i,
+      }))
+    : rows;
+watch(section, () => {
+  moving.value = false;
+  sub.value = 0;
+  selected.value = null;
+  loadReports();
+});
+onMounted(load);
+const moving = ref(false),
+  movements = ref(false),
+  pickup = ref(""),
+  planRows = ref<Row[]>([]);
+const next: Record<string, string> = {
+  CREATED: "CONFIRMED",
+  CONFIRMED: "ASSEMBLING",
+  ASSEMBLING: "ASSEMBLED",
+  ASSEMBLED: "COMPLETED",
+  DELIVERY_PENDING: "COMPLETED",
+};
+const verb: Record<string, string> = {
+  CREATED: "Подтвердить заказ",
+  CONFIRMED: "Начать сборку",
+  ASSEMBLING: "Готов к выдаче",
+  ASSEMBLED: "Завершить заказ",
+  DELIVERY_PENDING: "Завершить заказ",
+};
+function cutLine(b?: Row) {
+  return {
+    variety_id:
+      b?.variety_id || state.value.varieties.find((v: Row) => v.active)?.id,
+    bush_id: b?.id || null,
+    buds: 0,
+    opened: 0,
+  };
+}
+function cut(b?: Row) {
+  open("cuts");
+  resetForm({ cut_date: today(), rows: [cutLine(b)] });
+}
+const planTotal = computed(() =>
+  planRows.value.reduce(
+    (n, r) =>
+      n +
+      Number(entity("varieties", r.variety_id)?.unit_price || 0) * r.quantity,
+    0,
+  ),
+);
+function addPlan() {
+  const v = state.value.varieties.find(
+    (v: Row) => v.active && !planRows.value.some((r) => r.variety_id === v.id),
+  );
+  if (v) planRows.value.push({ variety_id: v.id, quantity: 1 });
+}
+function editOrder(r: Row) {
+  open("order", r);
+  form.actual = {};
+  for (const item of r.items)
+    for (const m of item.materials)
+      form.actual[m.material_id] =
+        (form.actual[m.material_id] || 0) + Number(m.quantity);
+}
+function advance(status: string) {
+  const patch: Row = { status, is_paid: form.is_paid };
+  if (selected.value?.status === "CREATED" && status !== "CANCELLED")
+    patch.desired_date = form.desired_date;
+  if (status === "ASSEMBLING") patch.actual = form.actual;
+  patchOrder(patch);
+}
+function jumpStock() {
+  location.assign("/admin/garden?stock=1");
+}
+onMounted(() => {
+  if (route.query.stock) sub.value = 1;
+});
 </script>
-<template><div class="wrap admin-layout"><aside class="admin-nav"><h2>Панель хозяйства</h2><button type="button" class="button secondary admin-nav-toggle" :aria-expanded="navExpanded" aria-controls="seller-sections" @click="navExpanded=!navExpanded">Разделы хозяйства</button><nav id="seller-sections" aria-label="Панель продавца" :class="{expanded:navExpanded}"><RouterLink v-for="n in nav" :key="n[0]" :to="`/admin/${n[0]}`" :class="{current:section===n[0]}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path :d="icons[n[0]]" stroke-linecap="round" stroke-linejoin="round"/></svg>{{n[1]}}</RouterLink></nav></aside><section class="admin-main"><div class="page-head"><div><h1>{{title}}</h1><p>{{new Date().toLocaleDateString('ru-RU',{timeZone:'Asia/Irkutsk',day:'numeric',month:'long',year:'numeric'})}}</p></div><button class="button secondary" @click="refreshAll">Обновить</button></div><div v-if="section==='inventory'" class="tabs"><button v-for="x in [['inventory','Остатки'],['batches','Срезка'],['plots','Участки'],['bushes','Кусты'],['forecasts','Прогнозы']]" :key="x[0]" :class="{active:sub===x[0]}" @click="sub=x[0]!">{{x[1]}}</button></div><div v-if="section==='references'" class="tabs"><button v-for="x in [['varieties','Сорта'],['color-groups','Цветовые группы'],['colors','Цвета'],['materials','Материалы'],['material-kinds','Виды материалов'],['measurement-units','Единицы'],['bouquets','Букеты'],['norms','Нормы расхода'],['plots','Участки'],['bushes','Кусты']]" :key="x[0]" :class="{active:sub===x[0]}" @click="sub=x[0]!">{{x[1]}}</button></div><p v-if="loading" role="status">Загружаем данные…</p><p v-if="error" class="error" role="alert">{{error}} <RouterLink v-if="!user" to="/login">Войти</RouterLink></p><p v-if="message" role="status">{{message}}</p><template v-if="!loading&&data"><div v-if="section==='dashboard'"><div class="stats"><div><span>Выручка за сезон</span><strong>{{money(data.season?.revenue)}}</strong></div><div><span>Активные заказы</span><strong>{{data.active_orders}}</strong></div><div><span>Доступно цветов</span><strong>{{data.available_stems}}</strong></div><div><span>Ожидают предоплаты</span><strong>{{data.awaiting_prepayment}}</strong></div><div><span>Низкие остатки материалов</span><strong>{{data.low_materials}}</strong></div><div><span>Выполнение плана</span><strong>{{formatPercent(data.season?.plan_percent)}}</strong></div></div><nav class="tabs" aria-label="Быстрые действия"><RouterLink class="button secondary" to="/admin/planning">Планирование</RouterLink><RouterLink class="button secondary" to="/admin/orders">Заказы</RouterLink><RouterLink class="button secondary" to="/admin/inventory">Срезка</RouterLink><RouterLink class="button secondary" to="/admin/reports">Отчёты</RouterLink></nav><ReportChart v-if="data.revenue_series?.length" :series="data.revenue_series.map((r: any) => ({date:r.date,revenue:r.cumulative}))" view="sales"/><section class="editor"><h2>Ближайшие заказы</h2><p v-if="!data.upcoming_orders?.length">Ближайших заказов нет.</p><p v-for="order in data.upcoming_orders" :key="order.id"><RouterLink to="/admin/orders">Заказ № {{order.id}}</RouterLink> · {{order.desired_date}} · {{label(order.status)}}</p></section></div><SeasonPlanning v-else-if="section==='planning'" /><ReportRuns v-else-if="section==='reports'" /><ArchiveSales v-else-if="section==='archive'" /><section v-else-if="section==='recommendations'"><p v-if="!data.length" class="empty">Подборов пока нет.</p><article v-for="item in data" :key="item.id" class="editor"><h2>{{new Date(item.created_at).toLocaleDateString('ru-RU')}}</h2><p>Повод: {{item.preferences?.occasion || '—'}} · Настроение: {{item.preferences?.mood || '—'}}</p><p>Цвет: {{item.preferences?.color || '—'}} · Цветов: {{item.preferences?.size ?? '—'}} · Бюджет: {{item.preferences?.budget ?? '—'}} ₽</p><p>Дата получения: {{item.preferences?.desired_date || '—'}}</p><div v-if="item.result?.length"><p v-for="(result,index) in item.result" :key="index">{{result.title || 'Букет'}} — {{result.quantity}} цветов, {{result.price}} ₽</p></div><p v-else>Подходящих букетов не найдено.</p></article></section><ReferencePanel v-else-if="section==='references' && ['color-groups','colors','material-kinds','measurement-units'].includes(sub)" :resource="sub"/><TemplatesPanel v-else-if="section==='references' && sub==='bouquets'"/><SettingsPanel v-else-if="section==='references' && sub==='norms'" mode="norms"/><template v-else-if="section==='settings'"><SettingsPanel mode="settings"/><SeasonAndLoyalty/><ReviewModeration/></template><DataTable v-else-if="Array.isArray(data)" :rows="data" :columns="section==='orders'?['number','status','desired_date','total','paid_total']:activePath==='materials'?['name','kind','color','unit','stock','reserved','available','unit_cost','sale_price','active']:undefined" selectable @select="selected=$event"/><p v-else class="empty">Раздел не найден.</p>
-<details v-for="entry in [['colors','Добавить цвет'],['material-kinds','Добавить вид материала'],['measurement-units','Добавить единицу измерения']]" v-if="activePath==='materials'" :key="entry[0]"><summary>{{entry[1]}}</summary><ReferencePanel :resource="entry[0]!" @changed="loadReferences"/></details><InlineVariety v-if="['batches','bushes','forecasts'].includes(activePath)" :colors="referenceData.colors || []" @created="async row=>{await loadReferences();form.variety_id=row.id}"/><InlinePlant v-if="['batches','bushes','forecasts'].includes(activePath)" resource="plots" :varieties="varieties" :plots="plots" @created="async row=>{await loadReferences();form.plot_id=row.id}"/><InlinePlant v-if="activePath==='batches'" resource="bushes" :varieties="varieties" :plots="plots" :variety-id="Number(form.variety_id)||undefined" :plot-id="Number(form.plot_id)||undefined" @created="async row=>{await loadReferences();form.variety_id=row.variety_id;form.plot_id=row.plot_id;form.bush_id=row.id}"/><form v-if="fields[activePath]" class="editor" @submit.prevent="add"><h2>Добавить запись</h2><div class="form-grid"><label v-for="f in fields[activePath]" :key="f.name">{{f.label}}<input v-if="['variety_id','plot_id','bush_id'].includes(f.name)" v-model="referenceSearch[f.name]" type="search" :placeholder="`Поиск: ${f.label.toLowerCase()}`"><select v-if="activePath==='varieties' && f.name==='color'" v-model="form[f.name]" required><option value="">Выберите цвет</option><option v-for="color in referenceData.colors" :key="color.id" :value="color.name">{{color.name}}</option></select><select v-else-if="f.name==='stage'" v-model="form[f.name]" :required="f.required"><option value="BUD">Бутон</option><option value="OPEN">Раскрытый</option></select><select v-else-if="['variety_id','plot_id','bush_id'].includes(f.name)" v-model="form[f.name]" :required="f.required"><option value="">Не выбрано</option><option v-for="item in matching(fieldOptions(f.name),f.name)" :key="item.id" :value="item.id">{{item.name || item.code}}</option></select><select v-else-if="['kind_id','unit_id','color_id'].includes(f.name)" v-model="form[f.name]" :required="f.required"><option value="">Не выбрано</option><option v-for="item in referenceData[f.name==='kind_id'?'material-kinds':f.name==='unit_id'?'measurement-units':'colors']" :key="item.id" :value="item.id">{{item.name}}</option></select><select v-else-if="f.name==='kind'" v-model="form[f.name]" required><option value="RIBBON">Лента</option><option value="FILM">Плёнка</option><option value="PAPER">Бумага</option><option value="OTHER">Другое</option></select><input v-else v-model="form[f.name]" :type="f.type||'text'" :required="f.required"></label></div><button class="button" :disabled="busy">Сохранить</button></form>
-<div v-if="selected" class="editor"><h2>Запись № {{selected.id}}</h2><DataTable :rows="[selected]" /><EditReference v-if="['plots','bushes','forecasts','materials'].includes(activePath)" :kind="activePath" :row="selected" :varieties="varieties" :plots="plots" :references="referenceData" @saved="refreshAll"/><EditVariety v-if="activePath==='varieties'" :row="selected" :colors="referenceData.colors || []" @saved="refreshAll" /><template v-if="section==='orders'"><EditOrder v-if="['NEW','AWAITING_PREPAYMENT','CONFIRMED'].includes(selected.status)" :key="selected.id" :order="selected" :varieties="varieties as any" :materials="materials as any" @saved="selected=null;load()"/><div class="form-grid"><label>Новый статус<select v-model="status"><option v-for="s in ['AWAITING_PREPAYMENT','CONFIRMED','ASSEMBLING','READY','IN_DELIVERY','COMPLETED','CANCELLED']" :key="s" :value="s">{{label(s)}}</option></select></label><button class="button secondary" @click="action(`/admin/orders/${selected.id}/status`,{status,reason})">Изменить статус</button><label>Сумма платежа<input v-model="amount" type="number" min="0.01" step="0.01"></label><label>Способ оплаты<select v-model="method"><option value="CASH">Наличные</option><option value="TRANSFER">Перевод</option></select></label><button class="button secondary" @click="action(`/admin/orders/${selected.id}/payments`,{amount,method},'POST',{'Idempotency-Key':idempotency('payment')})">Подтвердить платёж</button><label>Причина возврата<input v-model="reason"></label><button class="button secondary" @click="action(`/admin/orders/${selected.id}/refunds`,{amount,reason},'POST',{'Idempotency-Key':idempotency('refund')})">Зарегистрировать возврат</button><label>Фото букета<input type="file" accept="image/*" @change="file=($event.target as HTMLInputElement).files?.[0]||null"></label><button class="button secondary" @click="upload">Прикрепить фото</button></div></template><template v-if="section==='materials'"><MaterialMovements :key="selected.id + ':' + message" :id="selected.id" :unit="selected.unit"/><div class="form-grid"><label>Приход, количество<input v-model="form.quantity" type="number" step="0.0001"></label><label>Цена за единицу<input v-model="form.unit_cost" type="number" step="0.0001"></label><p>Сумма поступления: {{ ((Number(form.quantity)||0) * (Number(form.unit_cost)||0)).toLocaleString('ru-RU', {minimumFractionDigits:2,maximumFractionDigits:2}) }} ₽</p><button class="button secondary" @click="action(`/admin/materials/${selected.id}/receipts`,{quantity:form.quantity,unit_cost:form.unit_cost})">Добавить приход</button></div></template><template v-if="activePath==='inventory'"><div class="form-grid"><label>Потери, стеблей<input v-model.number="form.quantity" type="number" min="1"></label><label>Причина<input v-model="reason"></label><button class="button secondary" @click="action(`/admin/batches/${selected.id}/losses`,{quantity:form.quantity,reason})">Зарегистрировать потери</button></div></template><button v-if="section==='notifications'" class="button secondary" @click="action(`/admin/notifications/${selected.id}/retry`,{})">Повторить отправку</button></div><ManualOrder v-if="section==='orders'"/></template></section></div></template>
+<template>
+  <div class="owner">
+    <aside class="owner-aside">
+      <p class="owner-aside-title">Панель хозяйства</p>
+      <nav class="owner-nav" aria-label="Разделы панели">
+        <RouterLink
+          v-for="n in nav"
+          :key="n[0]"
+          :to="`/admin/${n[0]}`"
+          :class="{ active: section === n[0] }"
+          ><span class="owner-icon">{{ n[2] }}</span
+          >{{ n[1] }}</RouterLink
+        >
+      </nav>
+    </aside>
+    <section class="owner-main">
+      <header class="owner-header">
+        <div>
+          <h1>{{ title }}</h1>
+          <p>
+            {{
+              section === "dashboard"
+                ? "Состояние хозяйства и ближайшие заказы"
+                : section === "garden"
+                  ? "Учёт кустов, срезки и остатков"
+                  : section === "orders"
+                    ? "Заказы покупателей и их выполнение"
+                    : section === "assortment"
+                      ? "Сорта, готовые букеты и материалы"
+                      : section === "customers"
+                        ? "Покупатели и программа лояльности"
+                        : "Показатели продаж и хозяйства"
+            }}
+          </p>
+        </div>
+        <button
+          v-if="section === 'orders'"
+          class="owner-button"
+          @click="open('manual')"
+        >
+          + Создать заказ</button
+        ><button
+          v-if="section === 'assortment' && sub === 1"
+          class="owner-button"
+          @click="open('template')"
+        >
+          + Добавить букет</button
+        ><button
+          v-if="section === 'assortment' && sub === 2 && !movements"
+          class="owner-button"
+          @click="open('material')"
+        >
+          + Добавить материал</button
+        ><button
+          v-if="section === 'assortment' && sub === 2 && movements"
+          class="owner-button"
+          @click="open('movement')"
+        >
+          + Добавить движение</button
+        ><button
+          v-if="section === 'garden'"
+          class="owner-button"
+          @click="cut()"
+        >
+          Записать срезку
+        </button>
+      </header>
+      <div v-if="error" class="owner-message" role="alert">
+        {{ error }} <RouterLink v-if="!user" to="/login">Войти</RouterLink>
+      </div>
+      <div v-if="message" class="owner-message success" role="status">
+        {{ message }}
+      </div>
+      <p v-if="loading">Загрузка…</p>
+      <template v-else-if="user"
+        ><nav v-if="tabs[section]" class="owner-tabs" :aria-label="title">
+          <button
+            v-for="(tab, index) in tabs[section]"
+            :key="tab"
+            :class="{ active: sub === index }"
+            @click="
+              sub = index;
+              selected = null;
+              moving = false;
+              movements = false;
+            "
+          >
+            {{ tab }}
+          </button>
+        </nav>
+        <template v-if="section === 'dashboard'"
+          ><div class="owner-stats">
+            <div class="owner-stat">
+              <span>Доступно стеблей</span
+              ><strong>{{
+                stock.reduce((n: number, r: Row) => n + r.available, 0)
+              }}</strong>
+            </div>
+            <div class="owner-stat">
+              <span>Активных заказов</span><strong>{{ activeOrders }}</strong>
+            </div>
+            <div class="owner-stat">
+              <span>Выручка за сезон</span
+              ><strong>{{ money(plan?.actual) }}</strong>
+            </div>
+            <div class="owner-stat">
+              <span>Выполнение плана</span
+              ><strong>{{
+                plan?.completion == null
+                  ? "—"
+                  : Number(plan.completion).toLocaleString("ru-RU") + " %"
+              }}</strong>
+            </div>
+          </div>
+          <div class="owner-actions quick">
+            <button class="owner-button" @click="cut()">Записать срезку</button
+            ><button
+              class="owner-button owner-secondary"
+              @click="open('manual')"
+            >
+              Создать заказ</button
+            ><button class="owner-button owner-secondary" @click="jumpStock">
+              Посмотреть остатки
+            </button>
+          </div>
+          <div class="owner-card">
+            <div class="owner-card-head">
+              <h2>Ближайшие заказы</h2>
+              <RouterLink class="owner-link" to="/admin/orders"
+                >Все заказы →</RouterLink
+              >
+            </div>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>Заказ</th>
+                    <th>Покупатель</th>
+                    <th>Дата получения</th>
+                    <th>Статус</th>
+                    <th>Сумма</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="o in display(upcoming)" :key="o._mock || o.id">
+                    <td>№ {{ o._mock || o.id }}</td>
+                    <td>
+                      {{
+                        o._mock
+                          ? "Покупатель " + o._mock
+                          : o.recipient_name || "—"
+                      }}
+                    </td>
+                    <td>{{ o._mock ? "ДД.ММ.ГГГГ" : date(o.desired_date) }}</td>
+                    <td>
+                      <span class="owner-badge">{{
+                        o._mock ? "Статус" : label(o.status)
+                      }}</span>
+                    </td>
+                    <td>{{ o._mock ? "Сумма" : money(o.total) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="!upcoming.length && !isMock" class="owner-empty">
+                Ближайших заказов пока нет
+              </p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'garden'"
+          ><template v-if="sub === 0"
+            ><div class="owner-split">
+              <div class="owner-card">
+                <div class="owner-card-head">
+                  <h2>Карта сада</h2>
+                  <button class="owner-link" @click="open('plot')">
+                    + Участок</button
+                  ><button
+                    class="owner-button owner-secondary"
+                    @click="
+                      selected = null;
+                      moving = false;
+                      message = 'Нажмите на свободное место на карте';
+                    "
+                  >
+                    + Посадить куст
+                  </button>
+                </div>
+                <p class="owner-muted">
+                  {{
+                    moving
+                      ? "Выберите новое место на карте"
+                      : "Нажмите на куст или выберите свободное место для посадки"
+                  }}
+                </p>
+                <div class="map-scroll">
+                  <div class="owner-map" @click="mapClick">
+                    <button
+                      v-for="b in state.bushes.filter((x: Row) => x.is_active)"
+                      :key="b.id"
+                      class="owner-bush"
+                      :class="{
+                        selected: selected?.id === b.id,
+                        removed: !b.is_active,
+                      }"
+                      :style="{
+                        left: `${Number(b.x_norm) * 100}%`,
+                        top: `${Number(b.y_norm) * 100}%`,
+                      }"
+                      :aria-label="`Куст ${b.code}, ${vname(b.variety_id)}`"
+                      @click.stop="selectedBush({ ...b })"
+                      :title="vname(b.variety_id) + ' · ' + b.code"
+                    ></button>
+                  </div>
+                </div>
+              </div>
+              <div class="owner-card">
+                <template v-if="selected"
+                  ><h2>Куст {{ selected.code }}</h2>
+                  <p class="owner-muted">
+                    <img
+                      class="mini-flower"
+                      v-if="entity('varieties', selected.variety_id)?.photo_url"
+                      :src="entity('varieties', selected.variety_id)?.photo_url"
+                      alt=""
+                    />{{
+                      entity("varieties", selected.variety_id)?.color_group
+                    }}
+                    <span v-if="selected.planted_year">
+                      · Возраст, лет —
+                      {{ currentYear - selected.planted_year }}</span
+                    >
+                  </p>
+                  <form class="owner-form" @submit.prevent="saveBush">
+                    <label class="wide"
+                      >Сорт<select v-model="selected.variety_id">
+                        <option
+                          v-for="v in state.varieties"
+                          :key="v.id"
+                          :value="v.id"
+                        >
+                          {{ v.name }}
+                        </option>
+                      </select></label
+                    ><label
+                      >Участок<select v-model="selected.plot_id">
+                        <option
+                          v-for="p in state.plots"
+                          :key="p.id"
+                          :value="p.id"
+                        >
+                          {{ p.name || p.code }}
+                        </option>
+                      </select></label
+                    ><label
+                      >Год посадки<input
+                        type="number"
+                        min="1800"
+                        :max="currentYear"
+                        v-model.number="selected.planted_year"
+                        placeholder="Неизвестен" /></label
+                    ><label
+                      >Статус<select v-model="selected.is_active">
+                        <option :value="true">Активен</option>
+                        <option :value="false">Удалён</option>
+                      </select></label
+                    >
+                    <div class="wide">
+                      <button
+                        class="owner-button owner-secondary"
+                        :disabled="busy"
+                      >
+                        Сохранить куст
+                      </button>
+                      <button
+                        type="button"
+                        class="owner-link"
+                        @click="moving = true"
+                      >
+                        Пересадить
+                      </button>
+                    </div>
+                  </form>
+                  <hr />
+                  <h3>Срезка</h3>
+                  <button class="owner-button" @click="cut(selected)">
+                    Срезка с куста
+                  </button></template
+                ><template v-else
+                  ><h2>Карточка куста</h2>
+                  <p class="owner-muted">
+                    Выберите куст на карте, чтобы изменить сведения или
+                    зарегистрировать срезку.
+                  </p></template
+                >
+              </div>
+            </div></template
+          >
+          <template v-else-if="sub === 1"
+            ><div class="owner-card">
+              <h2>Остатки по сортам</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>№</th>
+                      <th>Сорт</th>
+                      <th>Стадия</th>
+                      <th>На хранении</th>
+                      <th>Доступно</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(r, i) in display(stock)" :key="r._mock || i">
+                      <td>{{ r._mock || i + 1 }}</td>
+                      <td>
+                        {{ r._mock ? "Сорт " + r._mock : vname(r.variety_id) }}
+                      </td>
+                      <td>{{ r._mock ? "Стадия" : label(r.stage) }}</td>
+                      <td>{{ r._mock ? "Количество" : r.stock }}</td>
+                      <td>{{ r._mock ? "Количество" : r.available }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="owner-card">
+              <h2>Партии срезки</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>№</th>
+                      <th>Сорт</th>
+                      <th>Стадия</th>
+                      <th>Дата</th>
+                      <th>Остаток</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(r, i) in display(state.batches)"
+                      :key="r._mock || i"
+                    >
+                      <td>{{ r._mock || i + 1 }}</td>
+                      <td>
+                        {{ r._mock ? "Сорт " + r._mock : vname(r.variety_id) }}
+                      </td>
+                      <td>{{ r._mock ? "Стадия" : label(r.stage) }}</td>
+                      <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.cut_date) }}</td>
+                      <td>{{ r._mock ? "Количество" : r.stock }}</td>
+                      <td>
+                        <button
+                          class="owner-link"
+                          @click="
+                            open('writeoff', r);
+                            form.write_off_date = today();
+                            form.quantity = 1;
+                            form.reason = '';
+                          "
+                        >
+                          Списать
+                        </button>
+                        <button
+                          v-if="r.stage === 'BUD' || r._mock"
+                          class="owner-link"
+                          @click="
+                            open('opening', r);
+                            form.quantity = 1;
+                          "
+                        >
+                          Раскрылись
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div></template
+          >
+          <template v-else-if="sub === 2"
+            ><div class="owner-card">
+              <h2>Журнал срезки</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>№</th>
+                      <th>Дата</th>
+                      <th>Сорт</th>
+                      <th>Куст</th>
+                      <th>Стадия</th>
+                      <th>Срезано</th>
+                      <th>Остаток</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(r, i) in display(state.batches)"
+                      :key="r._mock || i"
+                    >
+                      <td>{{ r._mock || i + 1 }}</td>
+                      <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.cut_date) }}</td>
+                      <td>
+                        {{ r._mock ? "Сорт " + r._mock : vname(r.variety_id) }}
+                      </td>
+                      <td>
+                        {{
+                          r._mock
+                            ? "Куст"
+                            : entity("bushes", r.bush_id)?.code || "—"
+                        }}
+                      </td>
+                      <td>{{ r._mock ? "Стадия" : label(r.stage) }}</td>
+                      <td>{{ r._mock ? "Количество" : r.initial_qty }}</td>
+                      <td>{{ r._mock ? "Количество" : r.stock }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div></template
+          ></template
+        >
+        <template v-else-if="section === 'assortment' && sub === 0"
+          ><div class="owner-card">
+            <div class="owner-card-head">
+              <h2>Сорта и цены</h2>
+              <button class="owner-button" @click="open('variety')">
+                + Добавить сорт
+              </button>
+            </div>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>Сорт</th>
+                    <th>Цветовая группа</th>
+                    <th>Цена за стебель</th>
+                    <th>Приоритет</th>
+                    <th>Статус</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="r in state.varieties" :key="r.id">
+                    <td>{{ r.name }}</td>
+                    <td>{{ r.color_group }}</td>
+                    <td>{{ money(r.unit_price) }}</td>
+                    <td>{{ r.priority ? "Да" : "Нет" }}</td>
+                    <td>{{ r.active ? "Активен" : "Скрыт" }}</td>
+                    <td>
+                      <button class="owner-link" @click="open('variety', r)">
+                        Изменить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'orders'"
+          ><div class="owner-card">
+            <div class="owner-card-head">
+              <h2>{{ tabs.orders?.[sub] }}</h2>
+              <label>Получение <DateInput v-model="pickup" /></label>
+            </div>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Покупатель</th>
+                    <th>Получение</th>
+                    <th>Дата</th>
+                    <th>Статус</th>
+                    <th>Оплата</th>
+                    <th>Сумма</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(r, i) in display(visibleOrders)"
+                    :key="r._mock || i"
+                  >
+                    <td>{{ r._mock || r.id }}</td>
+                    <td>
+                      {{
+                        r._mock
+                          ? "Покупатель " + r._mock
+                          : r.recipient_name || "—"
+                      }}
+                    </td>
+                    <td>{{ r._mock ? "Способ" : label(r.fulfillment) }}</td>
+                    <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.desired_date) }}</td>
+                    <td>
+                      <span class="owner-badge">{{
+                        r._mock ? "Статус" : label(r.status)
+                      }}</span
+                      ><span v-if="!r._mock && r.missing?.length" class="error">
+                        Не хватает цветов</span
+                      >
+                    </td>
+                    <td>
+                      {{
+                        r._mock
+                          ? "Статус"
+                          : r.is_paid
+                            ? "Оплачен"
+                            : "Не оплачен"
+                      }}
+                    </td>
+                    <td>{{ r._mock ? "Сумма" : money(r.total) }}</td>
+                    <td>
+                      <button class="owner-link" @click="editOrder(r)">
+                        Открыть
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="!visibleOrders.length && !isMock" class="owner-empty">
+                Заказов в этом разделе пока нет
+              </p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'assortment' && sub === 1"
+          ><div class="owner-card">
+            <h2>Готовые букеты</h2>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>Название</th>
+                    <th>Состав</th>
+                    <th>Публикация</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="r in state.templates" :key="r.id">
+                    <td>{{ r.name }}</td>
+                    <td>
+                      {{
+                        r.flowers
+                          ?.map(
+                            (f: Row) =>
+                              `${vname(f.variety_id)} × ${f.quantity}`,
+                          )
+                          .join(", ") || "—"
+                      }}
+                    </td>
+                    <td>{{ r.published ? "Опубликован" : "Черновик" }}</td>
+                    <td>
+                      <button class="owner-link" @click="open('template', r)">
+                        Изменить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <p v-if="!state.templates.length" class="owner-empty">
+                Готовых букетов пока нет
+              </p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'assortment' && sub === 2"
+          ><div class="owner-card">
+            <h2>
+              {{ movements ? "Движение" : "Материалы" }}
+              <button class="owner-link" @click="movements = !movements">
+                {{ movements ? "Список материалов" : "Движение" }}
+              </button>
+            </h2>
+            <div class="owner-table-wrap">
+              <table v-if="!movements" class="owner-table">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Название</th>
+                    <th>Вид</th>
+                    <th>Цвет</th>
+                    <th>Ед.</th>
+                    <th>Цена</th>
+                    <th>Остаток</th>
+                    <th>Статус</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(r, i) in display(state.materials)"
+                    :key="r._mock || i"
+                  >
+                    <td>{{ r._mock || i + 1 }}</td>
+                    <td>{{ r._mock ? "Материал " + r._mock : r.name }}</td>
+                    <td>{{ r._mock ? "Вид" : label(r.kind) }}</td>
+                    <td>
+                      <span v-if="r._mock">Цвет</span
+                      ><span
+                        v-else
+                        class="color-chip"
+                        :style="{ background: r.color }"
+                      ></span>
+                    </td>
+                    <td>{{ r._mock ? "Ед." : r.unit }}</td>
+                    <td>{{ r._mock ? "Цена" : money(r.unit_price) }}</td>
+                    <td>{{ r._mock ? "Количество" : r.stock }}</td>
+                    <td>
+                      {{ r._mock ? "Статус" : r.active ? "Активен" : "Скрыт" }}
+                    </td>
+                    <td>
+                      <button class="owner-link" @click="open('material', r)">
+                        Изменить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <table v-else class="owner-table">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Дата</th>
+                    <th>Материал</th>
+                    <th>Операция</th>
+                    <th>Количество</th>
+                    <th>Комментарий</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(r, i) in display(state.movements)"
+                    :key="r._mock || i"
+                  >
+                    <td>{{ r._mock || i + 1 }}</td>
+                    <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.moved_on) }}</td>
+                    <td>
+                      {{
+                        r._mock ? "Материал " + r._mock : mname(r.material_id)
+                      }}
+                    </td>
+                    <td>
+                      {{ r._mock ? "Операция" : label(r.operation_kind) }}
+                    </td>
+                    <td>{{ r._mock ? "Количество" : r.quantity }}</td>
+                    <td>{{ r._mock ? "Комментарий" : r.comment || "—" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p
+                v-if="
+                  !isMock &&
+                  !(!movements ? state.materials : state.movements).length
+                "
+                class="owner-empty"
+              >
+                Записей пока нет
+              </p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'customers'"
+          ><div class="owner-card">
+            <div class="owner-card-head">
+              <h2>{{ tabs.customers?.[sub] }}</h2>
+              <button
+                v-if="sub === 1"
+                class="owner-button"
+                @click="open('loyalty')"
+              >
+                + Добавить правило
+              </button>
+            </div>
+            <div class="owner-table-wrap">
+              <table v-if="sub === 0" class="owner-table">
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Имя</th>
+                    <th>Телефон</th>
+                    <th>Выполненных оплаченных заказов</th>
+                    <th>Скидка</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(r, i) in display(state.customers)"
+                    :key="r._mock || i"
+                  >
+                    <td>{{ r._mock || i + 1 }}</td>
+                    <td>{{ r._mock ? "Покупатель " + r._mock : r.name }}</td>
+                    <td>{{ r._mock ? "Телефон" : r.phone }}</td>
+                    <td>{{ r._mock ? "Количество" : r.paid_orders }}</td>
+                    <td>
+                      {{ r._mock ? "Процент" : Number(r.discount) + " %" }}
+                    </td>
+                    <td>
+                      <button class="owner-link" @click="open('client', r)">
+                        История
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <table v-else class="owner-table">
+                <thead>
+                  <tr>
+                    <th>От оплаченных заказов</th>
+                    <th>Скидка на цветы</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="r in state.loyalty" :key="r.id">
+                    <td>{{ r.min_orders }}</td>
+                    <td>{{ r.discount_percent }} %</td>
+                    <td>
+                      <button class="owner-link" @click="open('loyalty', r)">
+                        Изменить
+                      </button>
+                      ·
+                      <button
+                        class="owner-link"
+                        @click="action(`/admin/loyalty/${r.id}`, {}, 'DELETE')"
+                      >
+                        Удалить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'reports'"
+          ><template v-if="sub === 0"
+            ><div class="owner-card">
+              <h2>План выручки</h2>
+              <form class="owner-form" @submit.prevent="savePlan">
+                <label
+                  >Год<input
+                    v-model.number="planForm.year"
+                    type="number"
+                    @change="loadReports"
+                    min="2000"
+                    max="2100"
+                    required /></label
+                ><label v-if="!planRows.length"
+                  >Плановая выручка, ₽<input
+                    v-model.number="planForm.planned_revenue"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required /></label
+                ><label
+                  >Начало периода<DateInput
+                    v-model="planForm.start_date"
+                    required /></label
+                ><label
+                  >Конец периода<DateInput v-model="planForm.end_date" required
+                /></label>
+                <div class="wide">
+                  <h3>Объём продаж по сортам</h3>
+                  <p class="owner-muted">
+                    Задайте общую сумму или добавьте сорта для расчёта по
+                    текущим ценам.
+                  </p>
+                  <div class="line" v-for="(r, i) in planRows" :key="i">
+                    <select aria-label="Сорт" v-model="r.variety_id">
+                      <option
+                        v-for="v in state.varieties"
+                        :key="v.id"
+                        :value="v.id"
+                      >
+                        {{ v.name }}
+                      </option></select
+                    ><input
+                      aria-label="План стеблей"
+                      v-model.number="r.quantity"
+                      type="number"
+                      min="1"
+                      required
+                    /><span
+                      >{{
+                        money(entity("varieties", r.variety_id)?.unit_price)
+                      }}
+                      / шт.</span
+                    ><button
+                      type="button"
+                      class="owner-link"
+                      @click="planRows.splice(i, 1)"
+                    >
+                      Убрать
+                    </button>
+                  </div>
+                  <button type="button" class="owner-link" @click="addPlan">
+                    + Добавить сорт
+                  </button>
+                  <p v-if="planRows.length">
+                    При сохранении — {{ money(planTotal) }}. Сохранённый план —
+                    {{ money(plan?.planned_revenue) }}.
+                  </p>
+                </div>
+                <div class="wide">
+                  <button
+                    class="owner-button"
+                    :disabled="
+                      busy || readingPlan || plan?.year !== planForm.year
+                    "
+                  >
+                    Сохранить план
+                  </button>
+                </div>
+              </form>
+            </div></template
+          ><template v-else-if="sub === 1"
+            ><div class="owner-card">
+              <h2>План и факт</h2>
+              <p>{{ date(plan?.start_date) }} – {{ date(plan?.end_date) }}</p>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>План</th>
+                      <th>Факт</th>
+                      <th>Отклонение</th>
+                      <th>Выполнение</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        {{ isMock ? "Сумма" : money(plan?.planned_revenue) }}
+                      </td>
+                      <td>{{ isMock ? "Сумма" : money(plan?.actual) }}</td>
+                      <td>{{ isMock ? "Сумма" : money(plan?.deviation) }}</td>
+                      <td>
+                        {{
+                          isMock
+                            ? "Процент"
+                            : plan?.completion == null
+                              ? "—"
+                              : Number(plan.completion).toLocaleString(
+                                  "ru-RU",
+                                  { maximumFractionDigits: 2 },
+                                ) + " %"
+                        }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3 style="margin-top: 24px">Динамика выручки</h3>
+              <RevenueChart :series="plan?.dynamics || []" /></div
+          ></template>
+          <template v-else
+            ><div class="owner-card">
+              <h2>Период отчёта</h2>
+              <form class="owner-form" @submit.prevent="preview">
+                <label
+                  >С<DateInput v-model="period.start_date" required /></label
+                ><label
+                  >По<DateInput v-model="period.end_date" required
+                /></label>
+                <div class="wide owner-actions">
+                  <button class="owner-button">Сформировать отчёт</button
+                  ><a
+                    class="owner-button owner-secondary"
+                    :href="`/api/v1/admin/report.pdf?start_date=${report?.start_date}&end_date=${report?.end_date}`"
+                    target="_blank"
+                    >Скачать PDF</a
+                  ><a
+                    class="owner-button owner-secondary"
+                    :href="`/api/v1/admin/report.xlsx?start_date=${report?.start_date}&end_date=${report?.end_date}`"
+                    >Скачать XLSX</a
+                  >
+                </div>
+              </form>
+            </div>
+            <div class="owner-card">
+              <h2>Предпросмотр отчёта</h2>
+              <div class="owner-stats">
+                <div class="owner-stat">
+                  <span>Выручка</span
+                  ><strong>{{
+                    isMock ? "Сумма" : money(report?.revenue)
+                  }}</strong>
+                </div>
+                <div class="owner-stat">
+                  <span>Оплаченные заказы</span
+                  ><strong>{{ isMock ? "N" : (report?.orders ?? 0) }}</strong>
+                </div>
+                <div class="owner-stat">
+                  <span>Средний чек</span
+                  ><strong>{{
+                    isMock ? "Сумма" : money(report?.average_check)
+                  }}</strong>
+                </div>
+              </div>
+              <p>
+                Срезано — {{ isMock ? "N" : report?.cut }} · Продано —
+                {{ isMock ? "N" : report?.sold }} · Списано —
+                {{ isMock ? "N" : report?.written_off }} · Потери —
+                {{
+                  isMock
+                    ? "Процент"
+                    : report?.loss_percent == null
+                      ? "—"
+                      : report.loss_percent + " %"
+                }}
+              </p>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>№</th>
+                      <th>Сорт</th>
+                      <th>Продано</th>
+                      <th>Срезано</th>
+                      <th>Списано</th>
+                      <th>Выручка</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(r, i) in display(report?.rows || [])"
+                      :key="r._mock || i"
+                    >
+                      <td>{{ r._mock || i + 1 }}</td>
+                      <td>{{ r._mock ? "Сорт " + r._mock : r.name }}</td>
+                      <td>{{ r._mock ? "Количество" : r.sold }}</td>
+                      <td>{{ r._mock ? "Количество" : r.cut }}</td>
+                      <td>{{ r._mock ? "Количество" : r.written_off }}</td>
+                      <td>{{ r._mock ? "Сумма" : money(r.revenue) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3 style="margin-top: 20px">Расход материалов</h3>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>№</th>
+                      <th>Материал</th>
+                      <th>Единица</th>
+                      <th>Количество</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(r, i) in display(report?.materials || [])"
+                      :key="r._mock || i"
+                    >
+                      <td>{{ r._mock || i + 1 }}</td>
+                      <td>{{ r._mock ? "Материал " + r._mock : r.name }}</td>
+                      <td>{{ r._mock ? "Ед." : r.unit }}</td>
+                      <td>{{ r._mock ? "Количество" : r.quantity }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div></template
+          ></template
+        >
+      </template>
+    </section>
+    <div v-if="modal" class="owner-modal-backdrop" @click.self="close">
+      <div class="owner-modal" role="dialog" aria-modal="true">
+        <div class="owner-modal-head">
+          <h2>
+            {{
+              (
+                {
+                  plot: "Добавить участок",
+                  client: "История заказов",
+                  cuts: "Срезка по сортам",
+                  opening: "Изменение стадии",
+                  variety: "Карточка сорта",
+                  material: "Материал",
+                  template: "Редактор букета",
+                  loyalty: "Правило скидки",
+                  manual: "Новый заказ",
+                  writeoff: "Списание цветов",
+                  movement: "Движение материала",
+                  plant: "Посадить куст",
+                  order: "Карточка заказа",
+                } as Row
+              )[modal]
+            }}
+          </h2>
+          <button class="owner-close" aria-label="Закрыть" @click="close">
+            ×
+          </button>
+        </div>
+        <div v-if="error" class="owner-message" role="alert">{{ error }}</div>
+        <form
+          v-if="modal === 'variety'"
+          class="owner-form"
+          @submit.prevent="saveResource('varieties', 'variety')"
+        >
+          <label>Название<input v-model="form.name" required /></label
+          ><label
+            >Цветовая группа<input v-model="form.color_group" required /></label
+          ><label
+            >Цена за стебель, ₽<input
+              v-model.number="form.unit_price"
+              type="number"
+              min="0"
+              step="0.01"
+              required /></label
+          ><label
+            >Ожидаемая срезка<DateInput v-model="form.expected_on" /></label
+          ><label
+            >Ожидается бутонов<input
+              type="number"
+              min="0"
+              v-model.number="form.expected_buds" /></label
+          ><label
+            >Ожидается раскрытых<input
+              type="number"
+              min="0"
+              v-model.number="form.expected_open" /></label
+          ><label class="wide"
+            >Описание<textarea v-model="form.description"></textarea>
+          </label>
+          <div class="wide">
+            <PhotoUpload @change="upload" /><img
+              v-if="form.photo_url"
+              :src="form.photo_url"
+              alt="Фото сорта"
+              style="
+                width: 75px;
+                height: 75px;
+                object-fit: cover;
+                margin-top: 8px;
+              "
+            />
+          </div>
+          <label
+            ><span
+              ><input v-model="form.priority" type="checkbox" /> Приоритетный
+              сорт</span
+            ></label
+          ><label
+            ><span
+              ><input v-model="form.active" type="checkbox" /> Активен</span
+            ></label
+          >
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Сохранить</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'material'"
+          class="owner-form"
+          @submit.prevent="saveResource('materials', 'material')"
+        >
+          <label>Название<input v-model="form.name" required /></label
+          ><label
+            >Вид<input v-model="form.kind" list="kinds" required /><datalist
+              id="kinds"
+            >
+              <option
+                v-for="m in state.materials"
+                :value="label(m.kind)"
+              /></datalist></label
+          ><label
+            >В конструкторе<select v-model="form.category">
+              <option value="RIBBON">Лента</option>
+              <option value="PAPER">Бумага</option>
+              <option value="FILM">Плёнка</option>
+              <option value="OTHER">Без визуализации</option>
+            </select></label
+          ><label>Цвет<input type="color" v-model="form.color" /></label
+          ><label
+            >На букет<input
+              type="number"
+              min="0.001"
+              step="0.001"
+              v-model.number="form.per_bouquet"
+              required /></label
+          ><label>Единица<input v-model="form.unit" required /></label
+          ><label
+            >Цена продажи, ₽<input
+              v-model.number="form.unit_price"
+              type="number"
+              min="0"
+              step="0.01"
+              required /></label
+          ><label v-if="!selected"
+            >Начальный остаток<input
+              v-model.number="form.stock"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+          /></label>
+          <p v-else>Остаток изменяется в разделе «Движение».</p>
+          <label
+            ><span
+              ><input v-model="form.active" type="checkbox" /> Активен</span
+            ></label
+          >
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Сохранить</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'template'"
+          class="owner-form"
+          @submit.prevent="saveResource('templates', 'template')"
+        >
+          <label>Название<input v-model="form.name" required /></label
+          ><label
+            ><span
+              ><input v-model="form.published" type="checkbox" />
+              Опубликован</span
+            ></label
+          ><label class="wide"
+            >Описание<textarea v-model="form.description"></textarea>
+          </label>
+          <div class="wide">
+            <PhotoUpload @change="upload" /><img
+              v-if="form.photo_url"
+              :src="form.photo_url"
+              alt="Фото букета"
+              style="
+                width: 75px;
+                height: 75px;
+                object-fit: cover;
+                margin-top: 8px;
+              "
+            />
+          </div>
+          <BouquetComposition
+            :form="form"
+            :varieties="state.varieties"
+            :materials="state.materials"
+          />
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">
+              Сохранить букет
+            </button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'loyalty'"
+          class="owner-form"
+          @submit.prevent="saveResource('loyalty', 'loyalty')"
+        >
+          <label
+            >Число оплаченных выполненных заказов<input
+              v-model.number="form.min_orders"
+              type="number"
+              min="0"
+              required /></label
+          ><label
+            >Скидка на цветы, %<input
+              v-model.number="form.discount_percent"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              required
+          /></label>
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Сохранить</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'plant'"
+          class="owner-form"
+          @submit.prevent="
+            action(
+              '/admin/bushes',
+              { ...form, planted_year: form.planted_year || null },
+              'POST',
+              close,
+            )
+          "
+        >
+          <label
+            >Сорт<select v-model="form.variety_id" required>
+              <option v-for="v in state.varieties" :key="v.id" :value="v.id">
+                {{ v.name }}
+              </option>
+            </select></label
+          ><label
+            >Участок<select v-model="form.plot_id" required>
+              <option v-for="p in state.plots" :key="p.id" :value="p.id">
+                {{ p.name || p.code }}
+              </option>
+            </select></label
+          ><label
+            >Год посадки<input
+              type="number"
+              min="1800"
+              :max="currentYear"
+              v-model.number="form.planted_year"
+              placeholder="Необязательно"
+          /></label>
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Посадить</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'writeoff'"
+          class="owner-form"
+          @submit.prevent="
+            action(
+              '/admin/write-offs',
+              {
+                batch_id: selected?.id,
+                quantity: Number(form.quantity),
+                confirmed: form.confirmed,
+                reason: form.reason,
+                write_off_date: form.write_off_date,
+              },
+              'POST',
+              close,
+            )
+          "
+        >
+          <label v-if="error.includes('затронуты')" class="wide"
+            ><span
+              ><input type="checkbox" v-model="form.confirmed" /> Подтверждаю
+              изменение занятого остатка</span
+            ></label
+          ><label
+            >Дата<DateInput v-model="form.write_off_date" required /></label
+          ><label
+            >Количество стеблей<input
+              v-model.number="form.quantity"
+              type="number"
+              min="1"
+              required /></label
+          ><label class="wide"
+            >Причина<input v-model="form.reason" required
+          /></label>
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Списать</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'movement'"
+          class="owner-form"
+          @submit.prevent="
+            action(
+              '/admin/movements',
+              {
+                material_id: Number(form.material_id),
+                operation_kind: form.operation_kind,
+                quantity: Number(form.quantity),
+                purchase_price:
+                  form.purchase_price === '' ? null : form.purchase_price,
+                moved_on: form.moved_on,
+                comment: form.comment,
+              },
+              'POST',
+              close,
+            )
+          "
+        >
+          <label
+            >Материал<select v-model="form.material_id" required>
+              <option v-for="m in state.materials" :key="m.id" :value="m.id">
+                {{ m.name }}
+              </option>
+            </select></label
+          ><label
+            >Операция<select v-model="form.operation_kind">
+              <option value="IN">Поступление</option>
+              <option value="OUT">Расход</option>
+            </select></label
+          ><label
+            >Количество<input
+              v-model.number="form.quantity"
+              type="number"
+              min="0.01"
+              step="0.01"
+              required /></label
+          ><label v-if="form.operation_kind === 'IN'"
+            >Закупочная цена, ₽<input
+              type="number"
+              step="0.01"
+              min="0"
+              v-model.number="form.purchase_price"
+              placeholder="Необязательно" /></label
+          ><label>Дата<DateInput v-model="form.moved_on" required /></label
+          ><label class="wide"
+            >Комментарий<input v-model="form.comment"
+          /></label>
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Сохранить</button>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'manual'"
+          class="owner-form"
+          @submit.prevent="saveManual"
+        >
+          <label
+            >Имя покупателя<input
+              v-model="form.recipient_name"
+              required /></label
+          ><label
+            >Телефон<input
+              v-model="form.recipient_phone"
+              type="tel"
+              required /></label
+          ><label
+            >Дата получения<DateInput
+              v-model="form.desired_date"
+              required /></label
+          ><label
+            >Получение<select v-model="form.fulfillment">
+              <option value="PICKUP">Самовывоз</option>
+              <option value="TAXI">Такси</option>
+            </select></label
+          ><label
+            >Канал<select v-model="form.channel">
+              <option value="PHONE">Телефон</option>
+              <option value="MESSENGER">Мессенджер</option>
+            </select></label
+          ><label class="wide"
+            >Состав букета
+            <select v-model="form.template_id">
+              <option :value="undefined">Подобрать состав</option>
+              <option
+                v-for="t in state.templates.filter((r: Row) => r.published)"
+                :key="t.id"
+                :value="t.id"
+              >
+                {{ t.name }} · {{ money(t.price) }}
+              </option>
+            </select>
+          </label>
+          <BouquetComposition
+            v-if="!form.template_id"
+            :form="form"
+            :varieties="state.varieties.filter((v: Row) => v.active)"
+            :materials="state.materials.filter((m: Row) => m.active)"
+          />
+          <label class="wide"
+            >Комментарий и адрес для такси<textarea
+              v-model="form.comment"
+            ></textarea></label
+          ><label
+            ><span
+              ><input v-model="form.is_preorder" type="checkbox" />
+              Предзаказ</span
+            ></label
+          >
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Создать заказ</button>
+          </div>
+        </form>
+        <div v-else-if="modal === 'order' && selected">
+          <p>
+            <strong>Заказ № {{ selected.id }}</strong> ·
+            {{ date(selected.desired_date) }} ·
+            {{ label(selected.fulfillment) }}
+          </p>
+          <p>
+            {{
+              isMock
+                ? "Имя покупателя · Телефон"
+                : (selected.customer_name || selected.recipient_name) +
+                  " · " +
+                  (selected.customer_phone || selected.recipient_phone)
+            }}
+          </p>
+          <div class="owner-table-wrap">
+            <table class="owner-table">
+              <thead>
+                <tr>
+                  <th>Состав</th>
+                  <th>Количество</th>
+                  <th>Цена</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="item in selected.items || []" :key="item.id"
+                  ><tr v-for="f in item.flowers || []" :key="'f' + f.id">
+                    <td>
+                      {{ f.name || vname(f.variety_id) }} · {{ label(f.stage) }}
+                    </td>
+                    <td>{{ f.quantity }}</td>
+                    <td>{{ money(f.unit_price_snapshot) }}</td>
+                  </tr>
+                  <tr v-for="m in item.materials || []" :key="'m' + m.id">
+                    <td>{{ m.name || mname(m.material_id) }}</td>
+                    <td>{{ m.quantity }}</td>
+                    <td>{{ money(m.unit_price_snapshot) }}</td>
+                  </tr></template
+                >
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Скидка {{ selected.discount_percent }} % ·
+            {{ money(selected.discount_amount) }}<br /><strong
+              >Итого {{ money(selected.total) }}</strong
+            >
+          </p>
+          <p v-if="selected.comment && !isMock">
+            Комментарий: {{ selected.comment }}
+          </p>
+          <div class="owner-form">
+            <p class="wide">
+              {{ label(selected.status) }} ·
+              {{ selected.is_paid ? "Оплачен" : "Не оплачен" }}
+            </p>
+            <p v-if="selected.missing?.length" class="wide error">
+              До сборки требуется срезка. Не хватает:
+              {{ selected.missing.join(", ") }}
+            </p>
+            <template v-if="next[selected.status]"
+              ><label v-if="selected.status === 'CREATED'"
+                >Дата получения<DateInput
+                  v-model="form.desired_date"
+                  required /></label
+              ><label v-if="['CREATED', 'CONFIRMED'].includes(selected.status)"
+                ><span
+                  ><input type="checkbox" v-model="form.is_paid" />
+                  Оплачен</span
+                ></label
+              ><template v-if="selected.status === 'CONFIRMED'"
+                ><label v-for="(_, id) in form.actual" :key="id"
+                  >Расход · {{ mname(id)
+                  }}<input
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    v-model.number="form.actual[id]" /></label
+              ></template>
+              <div class="wide owner-actions">
+                <button
+                  class="owner-button"
+                  :disabled="busy"
+                  @click="advance(next[selected.status])"
+                >
+                  {{ verb[selected.status] }}</button
+                ><button
+                  v-if="['CREATED', 'CONFIRMED'].includes(selected.status)"
+                  class="owner-link"
+                  :disabled="busy"
+                  @click="advance(selected.status)"
+                >
+                  Сохранить изменения</button
+                ><button
+                  class="owner-link"
+                  :disabled="busy"
+                  @click="advance('CANCELLED')"
+                >
+                  Отменить заказ
+                </button>
+              </div></template
+            >
+            <div class="wide">
+              <PhotoUpload
+                label="Загрузить фото букета"
+                @change="orderPhoto"
+              /><img
+                v-if="selected.photo_url"
+                :src="selected.photo_url"
+                style="width: 130px"
+                alt="Готовый букет"
+              />
+            </div>
+          </div>
+        </div>
+        <div v-else-if="modal === 'client' && selected">
+          <h3>{{ selected.name }}</h3>
+          <p>{{ selected.phone }} · Скидка {{ Number(selected.discount) }} %</p>
+          <p
+            v-for="r in orders.filter((o) => o.customer_id === selected?.id)"
+            :key="r.id"
+          >
+            № {{ r.id }} · {{ date(r.desired_date) }} · {{ label(r.status) }} ·
+            {{ money(r.total) }}
+          </p>
+        </div>
+        <form
+          v-else-if="modal === 'plot'"
+          class="owner-form"
+          @submit.prevent="action('/admin/plots', form, 'POST', close)"
+        >
+          <label class="wide"
+            >Название участка<input v-model="form.name" required /></label
+          ><button class="owner-button">Сохранить</button>
+        </form>
+        <form
+          v-else-if="modal === 'opening'"
+          class="owner-form"
+          @submit.prevent="
+            action(
+              '/admin/opening',
+              {
+                batch_id: selected?.id,
+                quantity: form.quantity,
+                confirmed: !!form.confirmed,
+              },
+              'POST',
+              close,
+            )
+          "
+        >
+          <label class="wide"
+            >Сколько бутонов раскрылось<input
+              v-model.number="form.quantity"
+              type="number"
+              min="1"
+              required /></label
+          ><label v-if="error.includes('затронуты')" class="wide"
+            ><span
+              ><input type="checkbox" v-model="form.confirmed" /> Подтверждаю
+              изменение занятого остатка</span
+            ></label
+          ><button class="owner-button">Изменить стадию</button>
+        </form>
+        <form
+          v-else-if="modal === 'cuts'"
+          class="owner-form"
+          @submit.prevent="action('/admin/cuts', form, 'POST', close)"
+        >
+          <label
+            >Дата срезки<DateInput v-model="form.cut_date" required
+          /></label>
+          <div class="wide cutline" v-for="(r, i) in form.rows" :key="i">
+            <label
+              >Сорт<select v-model="r.variety_id" @change="r.bush_id = null">
+                <option
+                  v-for="v in state.varieties.filter((x: Row) => x.active)"
+                  :value="v.id"
+                  :key="v.id"
+                >
+                  {{ v.name }}
+                </option>
+              </select></label
+            ><label
+              >Куст<select v-model="r.bush_id">
+                <option :value="null">Без указания</option>
+                <option
+                  v-for="b in state.bushes.filter(
+                    (x: Row) => x.variety_id === r.variety_id && x.is_active,
+                  )"
+                  :value="b.id"
+                  :key="b.id"
+                >
+                  {{ b.code }}
+                </option>
+              </select></label
+            ><label
+              >Бутоны<input
+                type="number"
+                min="0"
+                v-model.number="r.buds"
+                required /></label
+            ><label
+              >Раскрытые<input
+                type="number"
+                min="0"
+                v-model.number="r.opened"
+                required /></label
+            ><button
+              v-if="form.rows.length > 1"
+              type="button"
+              class="owner-link"
+              @click="form.rows.splice(i, 1)"
+            >
+              Убрать
+            </button>
+          </div>
+          <button
+            type="button"
+            class="owner-link"
+            @click="form.rows.push(cutLine())"
+          >
+            + Добавить сорт</button
+          ><button class="owner-button" :disabled="busy">
+            Сохранить срезку
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</template>
