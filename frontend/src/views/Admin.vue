@@ -30,7 +30,7 @@ const title = computed(
 const tabs: Record<string, string[]> = {
   garden: ["Карта сада", "Остатки", "Журнал срезки"],
   orders: ["Активные", "Предзаказы", "Выполненные", "Отменённые"],
-  assortment: ["Сорта и цены", "Готовые букеты", "Материалы"],
+  assortment: ["Сорта и цены", "Готовые букеты", "Материалы", "Движение"],
   customers: ["Список клиентов", "Скидки"],
   reports: ["План на сезон", "План-факт", "Аналитический отчёт"],
 };
@@ -494,7 +494,6 @@ watch(section, () => {
 });
 onMounted(load);
 const moving = ref(false),
-  movements = ref(false),
   pickup = ref(""),
   planRows = ref<Row[]>([]);
 const next: Record<string, string> = {
@@ -608,13 +607,13 @@ onMounted(() => {
         >
           + Добавить букет</button
         ><button
-          v-if="section === 'assortment' && sub === 2 && !movements"
+          v-if="section === 'assortment' && sub === 2"
           class="owner-button"
           @click="open('material')"
         >
           + Добавить материал</button
         ><button
-          v-if="section === 'assortment' && sub === 2 && movements"
+          v-if="section === 'assortment' && sub === 3"
           class="owner-button"
           @click="open('movement')"
         >
@@ -644,7 +643,6 @@ onMounted(() => {
               sub = index;
               selected = null;
               moving = false;
-              movements = false;
             "
           >
             {{ tab }}
@@ -1132,14 +1130,9 @@ onMounted(() => {
         >
         <template v-else-if="section === 'assortment' && sub === 2"
           ><div class="owner-card">
-            <h2>
-              {{ movements ? "Движение" : "Материалы" }}
-              <button class="owner-link" @click="movements = !movements">
-                {{ movements ? "Список материалов" : "Движение" }}
-              </button>
-            </h2>
+            <h2>Материалы</h2>
             <div class="owner-table-wrap">
-              <table v-if="!movements" class="owner-table">
+              <table class="owner-table">
                 <thead>
                   <tr>
                     <th>№</th>
@@ -1183,7 +1176,21 @@ onMounted(() => {
                   </tr>
                 </tbody>
               </table>
-              <table v-else class="owner-table">
+              <p v-if="!isMock && !state.materials.length" class="owner-empty">
+                Материалов пока нет
+              </p>
+            </div>
+          </div></template
+        >
+        <template v-else-if="section === 'assortment' && sub === 3"
+          ><div class="owner-card">
+            <h2>Движение материалов</h2>
+            <p class="owner-muted">
+              Поступление увеличивает остаток, расход уменьшает его. Свободный
+              остаток занят заказами, поэтому списать больше доступного нельзя.
+            </p>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
                 <thead>
                   <tr>
                     <th>№</th>
@@ -1209,19 +1216,19 @@ onMounted(() => {
                     <td>
                       {{ r._mock ? "Операция" : label(r.operation_kind) }}
                     </td>
-                    <td>{{ r._mock ? "Количество" : r.quantity }}</td>
+                    <td>
+                      <template v-if="r._mock">Количество</template>
+                      <template v-else
+                        >{{ r.operation_kind === "IN" ? "+" : "−"
+                        }}{{ r.quantity }}</template
+                      >
+                    </td>
                     <td>{{ r._mock ? "Комментарий" : r.comment || "—" }}</td>
                   </tr>
                 </tbody>
               </table>
-              <p
-                v-if="
-                  !isMock &&
-                  !(!movements ? state.materials : state.movements).length
-                "
-                class="owner-empty"
-              >
-                Записей пока нет
+              <p v-if="!isMock && !state.movements.length" class="owner-empty">
+                Движений пока нет
               </p>
             </div>
           </div></template
@@ -1664,7 +1671,19 @@ onMounted(() => {
               step="0.01"
               required
           /></label>
-          <p v-else>Остаток изменяется в разделе «Движение».</p>
+          <p v-else class="owner-muted">
+            Остаток изменяется в разделе
+            <button
+              type="button"
+              class="owner-link"
+              @click="
+                close();
+                sub = 3;
+              "
+            >
+              «Движение»</button
+            >.
+          </p>
           <label
             ><span
               ><input v-model="form.active" type="checkbox" /> Активен</span
