@@ -475,6 +475,16 @@ function mapClick(event: MouseEvent) {
     }
   }
 }
+function startWriteOff(row: Row) {
+  open("writeoff", row);
+  form.write_off_date = today();
+  form.quantity = 1;
+  form.reason = "";
+}
+function startOpening(row: Row) {
+  open("opening", row);
+  form.quantity = 1;
+}
 async function saveBush() {
   if (!selected.value) return;
   await action(
@@ -992,6 +1002,7 @@ onMounted(() => {
                       <th>Стадия</th>
                       <th>На хранении</th>
                       <th>Доступно</th>
+                      <th></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1003,6 +1014,25 @@ onMounted(() => {
                       <td>{{ r._mock ? "Стадия" : label(r.stage) }}</td>
                       <td>{{ r._mock ? "Количество" : r.stock }}</td>
                       <td>{{ r._mock ? "Количество" : r.available }}</td>
+                      <td>
+                        <div class="owner-row-actions">
+                          <button
+                            class="owner-link"
+                            :disabled="!r._mock && Number(r.stock) <= 0"
+                            @click="startWriteOff(r)"
+                          >
+                            Списать
+                          </button>
+                          <button
+                            v-if="r.stage === 'BUD' || r._mock"
+                            class="owner-link"
+                            :disabled="!r._mock && Number(r.stock) <= 0"
+                            @click="startOpening(r)"
+                          >
+                            Раскрылись
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -1035,27 +1065,23 @@ onMounted(() => {
                       <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.cut_date) }}</td>
                       <td>{{ r._mock ? "Количество" : r.stock }}</td>
                       <td>
-                        <button
-                          class="owner-link"
-                          @click="
-                            open('writeoff', r);
-                            form.write_off_date = today();
-                            form.quantity = 1;
-                            form.reason = '';
-                          "
-                        >
-                          Списать
-                        </button>
-                        <button
-                          v-if="r.stage === 'BUD' || r._mock"
-                          class="owner-link"
-                          @click="
-                            open('opening', r);
-                            form.quantity = 1;
-                          "
-                        >
-                          Раскрылись
-                        </button>
+                        <div class="owner-row-actions">
+                          <button
+                            class="owner-link"
+                            :disabled="!r._mock && Number(r.stock) <= 0"
+                            @click="startWriteOff(r)"
+                          >
+                            Списать
+                          </button>
+                          <button
+                            v-if="r.stage === 'BUD' || r._mock"
+                            class="owner-link"
+                            :disabled="!r._mock && Number(r.stock) <= 0"
+                            @click="startOpening(r)"
+                          >
+                            Раскрылись
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   </tbody>
@@ -1659,6 +1685,46 @@ onMounted(() => {
                   </tbody>
                 </table>
               </div>
+              <template v-if="report?.plan"
+                ><h3 style="margin-top: 24px">
+                  План-факт сезона {{ report.plan.year }}
+                </h3>
+                <p class="owner-muted">
+                  {{ date(report.plan.start_date) }} –
+                  {{ date(report.plan.end_date) }}
+                </p>
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>План</th>
+                        <th>Факт</th>
+                        <th>Отклонение</th>
+                        <th>Выполнение</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>{{ money(report.plan.planned_revenue) }}</td>
+                        <td>{{ money(report.plan.actual) }}</td>
+                        <td>{{ money(report.plan.deviation) }}</td>
+                        <td>
+                          {{
+                            report.plan.completion == null
+                              ? "—"
+                              : Number(report.plan.completion).toLocaleString(
+                                  "ru-RU",
+                                  { maximumFractionDigits: 2 },
+                                ) + " %"
+                          }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <h3 style="margin-top: 24px">Динамика выручки</h3>
+                <RevenueChart :series="report.plan.dynamics || []" /></template
+              >
             </div></template
           ></template
         >
@@ -1922,7 +1988,9 @@ onMounted(() => {
             action(
               '/admin/write-offs',
               {
-                batch_id: selected?.id,
+                batch_id: selected?.id ?? null,
+                variety_id: selected?.variety_id,
+                stage: selected?.stage,
                 quantity: Number(form.quantity),
                 confirmed: form.confirmed,
                 reason: form.reason,
@@ -2319,7 +2387,8 @@ onMounted(() => {
             action(
               '/admin/opening',
               {
-                batch_id: selected?.id,
+                batch_id: selected?.id ?? null,
+                variety_id: selected?.variety_id,
                 quantity: form.quantity,
                 confirmed: !!form.confirmed,
               },

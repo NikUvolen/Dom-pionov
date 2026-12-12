@@ -6,7 +6,13 @@ from sqlalchemy import inspect, select
 
 from backend.app.auth import telegram_begin, telegram_contact
 from backend.app.db import SessionLocal, engine
-from backend.app.models import Customer, CutBatch, MaterialMovement, User
+from backend.app.models import (
+    Customer,
+    CutBatch,
+    FlowerWriteOff,
+    MaterialMovement,
+    User,
+)
 
 
 def post(c, path, data):
@@ -266,6 +272,46 @@ def test_plot_outline_assigns_new_bush(client):
     assert client.delete(f"/api/v1/admin/plots/{empty['id']}").status_code == 404
 
 
+def test_aggregate_opening_and_write_off(client):
+    v, _ = data(client)
+    state = client.get("/api/v1/admin/state").json()
+    buds = [
+        b
+        for b in state["batches"]
+        if b["variety_id"] == v["id"] and b["stage"] == "BUD"
+    ]
+    assert len(buds) == 2 and sum(b["stock"] for b in buds) == 6
+    assert (
+        client.post(
+            "/api/v1/admin/opening",
+            json={"variety_id": v["id"], "quantity": 4},
+        ).status_code
+        == 200
+    )
+    state = client.get("/api/v1/admin/state").json()
+    opened = [
+        b
+        for b in state["batches"]
+        if b["variety_id"] == v["id"] and b["stage"] == "OPEN"
+    ]
+    assert sum(b["stock"] for b in opened) == 4
+    assert (
+        client.post(
+            "/api/v1/admin/write-offs",
+            json={
+                "variety_id": v["id"],
+                "stage": "OPEN",
+                "quantity": 4,
+                "reason": "Проверка партий",
+                "write_off_date": date.today().isoformat(),
+            },
+        ).status_code
+        == 200
+    )
+    with SessionLocal() as db:
+        assert len(list(db.scalars(select(FlowerWriteOff)))) == 2
+
+
 def test_order_stock_fifo_and_cancel(client):
     v, m = data(client)
     made = post(client, "/orders", order(v, m))
@@ -358,6 +404,9 @@ def test_report_exports_and_plan(client):
     assert r.status_code == 200, r.text
     assert r.json()["planned_revenue"] == 10000
     params = {"start_date": f"{year}-01-01", "end_date": f"{year}-12-31"}
+    report = client.get("/api/v1/admin/report", params=params).json()
+    assert report["plan"]["planned_revenue"] == 10000
+    assert report["plan"]["year"] == year
     pdf = client.get("/api/v1/admin/report.pdf", params=params)
     xlsx = client.get("/api/v1/admin/report.xlsx", params=params)
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")

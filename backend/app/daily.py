@@ -120,33 +120,72 @@ def check_loss(db, batch, qty, confirmed):
 
 
 class Opening(BaseModel):
-    batch_id: int
+    batch_id: int | None = None
+    variety_id: int | None = None
     quantity: int = Field(gt=0, strict=True)
     confirmed: bool = False
+
+
+def opened_batch(batch, quantity, db):
+    if batch.initial_qty == quantity:
+        batch.stage = "OPEN"
+    else:
+        batch.initial_qty -= quantity
+        batch.stock -= quantity
+        db.add(
+            CutBatch(
+                variety_id=batch.variety_id,
+                bush_id=batch.bush_id,
+                stage="OPEN",
+                cut_date=batch.cut_date,
+                stock=quantity,
+                initial_qty=quantity,
+            )
+        )
 
 
 @router.post("/opening")
 def opening(data: Opening, db: Session = Depends(get_db)):
     lock_inventory(db)
-    b = db.get(CutBatch, data.batch_id)
-    if not b or b.stage != "BUD":
+    if data.batch_id is not None:
+        batch = db.get(CutBatch, data.batch_id)
+        if not batch or batch.stage != "BUD":
+            raise HTTPException(422, "Выберите партию бутонов")
+        check_loss(db, batch, data.quantity, data.confirmed)
+        opened_batch(batch, data.quantity, db)
+        db.commit()
+        return {"quantity": data.quantity}
+    if data.variety_id is None:
         raise HTTPException(422, "Выберите партию бутонов")
-    check_loss(db, b, data.quantity, data.confirmed)
-    if b.initial_qty == data.quantity:
-        b.stage = "OPEN"
-    else:
-        b.initial_qty -= data.quantity
-        b.stock -= data.quantity
-        db.add(
-            CutBatch(
-                variety_id=b.variety_id,
-                bush_id=b.bush_id,
-                stage="OPEN",
-                cut_date=b.cut_date,
-                stock=data.quantity,
-                initial_qty=data.quantity,
+    batches = list(
+        db.scalars(
+            select(CutBatch)
+            .where(
+                CutBatch.variety_id == data.variety_id,
+                CutBatch.stage == "BUD",
+                CutBatch.stock > 0,
             )
+            .order_by(CutBatch.cut_date, CutBatch.id)
         )
+    )
+    if data.quantity > sum(batch.stock for batch in batches):
+        raise HTTPException(409, "Недостаточно свободного остатка")
+    if (
+        data.quantity > available_flowers(db).get((data.variety_id, "BUD"), 0)
+        and data.confirmed is not True
+    ):
+        raise HTTPException(
+            409,
+            "Будут затронуты принятые заказы. Подтвердите изменение занятого остатка.",
+        )
+    remaining = data.quantity
+    for batch in batches:
+        take = min(batch.stock, remaining)
+        if take:
+            opened_batch(batch, take, db)
+            remaining -= take
+        if not remaining:
+            break
     db.commit()
     return {"quantity": data.quantity}
 

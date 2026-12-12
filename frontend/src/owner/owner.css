@@ -384,6 +384,16 @@
 .owner-danger {
   color: #a13c3c;
 }
+.owner-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.owner-row-actions .owner-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .owner-bush {
   position: absolute;
   transform: translate(-50%, -50%);

@@ -18,6 +18,7 @@ from .catalog import materials_json, row, templates_json, varieties_json
 from .daily import Cut, Harvest, check_loss, confirm, cuts, once, shortages, today
 from .db import get_db
 from .kiosk_service import (
+    available_flowers,
     consume,
     held_flowers,
     held_materials,
@@ -212,7 +213,6 @@ def harvest(data: dict[str, Any], db: Session = Depends(get_db)):
 @router.post("/write-offs", dependencies=[Depends(csrf), Depends(once)])
 def write_off(data: dict[str, Any], db: Session = Depends(get_db)):
     lock_inventory(db)
-    batch = get(db, CutBatch, data.get("batch_id"))
     try:
         qty = int(data["quantity"])
         day = date.fromisoformat(data["write_off_date"])
@@ -221,16 +221,64 @@ def write_off(data: dict[str, Any], db: Session = Depends(get_db)):
             raise ValueError()
     except ValueError, TypeError, KeyError:
         raise HTTPException(422, "Проверьте дату, причину и количество") from None
-    if type(data["quantity"]) is not int or day < batch.cut_date or day > today():
+    if type(data["quantity"]) is not int or day > today():
         raise HTTPException(422, "Проверьте дату и количество")
-    check_loss(db, batch, qty, data.get("confirmed"))
-    batch.stock -= qty
-    entry = FlowerWriteOff(
-        batch_id=batch.id, quantity=qty, reason=reason, write_off_date=day
+    if data.get("batch_id") is not None:
+        batch = get(db, CutBatch, data["batch_id"])
+        if day < batch.cut_date:
+            raise HTTPException(422, "Проверьте дату и количество")
+        check_loss(db, batch, qty, data.get("confirmed"))
+        batch.stock -= qty
+        entry = FlowerWriteOff(
+            batch_id=batch.id, quantity=qty, reason=reason, write_off_date=day
+        )
+        db.add(entry)
+        commit(db)
+        return row(entry)
+    variety_id = data.get("variety_id")
+    stage = data.get("stage")
+    if type(variety_id) is not int or stage not in ("BUD", "OPEN"):
+        raise HTTPException(422, "Проверьте сорт и стадию")
+    batches = list(
+        db.scalars(
+            select(CutBatch)
+            .where(
+                CutBatch.variety_id == variety_id,
+                CutBatch.stage == stage,
+                CutBatch.stock > 0,
+                CutBatch.cut_date <= day,
+            )
+            .order_by(CutBatch.cut_date, CutBatch.id)
+        )
     )
-    db.add(entry)
+    if qty > sum(batch.stock for batch in batches):
+        raise HTTPException(409, "Недостаточно свободного остатка")
+    if (
+        qty > available_flowers(db).get((variety_id, stage), 0)
+        and data.get("confirmed") is not True
+    ):
+        raise HTTPException(
+            409,
+            "Будут затронуты принятые заказы. Подтвердите изменение занятого остатка.",
+        )
+    remaining = qty
+    for batch in batches:
+        take = min(batch.stock, remaining)
+        if take:
+            batch.stock -= take
+            db.add(
+                FlowerWriteOff(
+                    batch_id=batch.id,
+                    quantity=take,
+                    reason=reason,
+                    write_off_date=day,
+                )
+            )
+            remaining -= take
+        if not remaining:
+            break
     commit(db)
-    return row(entry)
+    return {"quantity": qty}
 
 
 @router.post("/movements", dependencies=[Depends(csrf), Depends(once)])

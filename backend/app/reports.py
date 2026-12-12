@@ -10,14 +10,18 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from openpyxl import Workbook
+from openpyxl.chart import LineChart, Reference
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, Field
+from reportlab.graphics.shapes import Drawing, Rect, String
+from reportlab.graphics.shapes import Line as ChartLine
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -225,10 +229,12 @@ def report(start_date: date, end_date: date, db: Session = DB):
         "written_off": lost,
         "loss_percent": amount(Decimal(100) * lost / cut) if cut else None,
         "rows": [r for r in rows.values() if r["cut"] or r["sold"] or r["written_off"]],
+        "plan": plan(start_date.year, db),
     }
 
 
 def lines(data: dict):
+    season = data["plan"]
     return [
         ["Дом пионов · Аналитический отчёт"],
         [f"{data['start_date']:%d.%m.%Y} – {data['end_date']:%d.%m.%Y}"],
@@ -247,16 +253,112 @@ def lines(data: dict):
         ["Всего, стеблей", data["sold"], data["cut"], data["written_off"], ""],
         ["Материал", "Расход", "Единица", "", ""],
         *[[r["name"], r["quantity"], r["unit"], "", ""] for r in data["materials"]],
+        [
+            f"План-факт сезона {season['year']}",
+            f"{season['start_date']:%d.%m.%Y} – {season['end_date']:%d.%m.%Y}",
+            "",
+            "",
+            "",
+        ],
+        ["План, руб.", "Факт, руб.", "Отклонение, руб.", "Выполнение, %", ""],
+        [
+            season["planned_revenue"],
+            season["actual"],
+            season["deviation"],
+            season["completion"] if season["completion"] is not None else "—",
+            "",
+        ],
     ]
+
+
+def revenue_chart(season, width=500, height=180):
+    monthly: dict[str, float] = defaultdict(float)
+    for point in season["dynamics"]:
+        monthly[str(point["date"])[:7]] += float(point["revenue"])
+    keys = sorted(monthly)
+    drawing = Drawing(width, height)
+    drawing.add(
+        String(
+            0,
+            height - 12,
+            "Динамика выручки, руб.",
+            fontName="Kiosk",
+            fontSize=11,
+            fillColor=colors.HexColor("#38584A"),
+        )
+    )
+    left, bottom, plot_width, plot_height = 48, 26, width - 62, height - 52
+    drawing.add(
+        ChartLine(
+            left,
+            bottom,
+            left + plot_width,
+            bottom,
+            strokeColor=colors.HexColor("#c8c3ba"),
+        )
+    )
+    if not keys:
+        drawing.add(
+            String(
+                left,
+                bottom + plot_height / 2,
+                "Продаж за сезон пока нет",
+                fontName="Kiosk",
+                fontSize=9,
+                fillColor=colors.HexColor("#777a71"),
+            )
+        )
+        return drawing
+    highest = max(monthly.values()) or 1
+    step = plot_width / len(keys)
+    bar = min(34, step * 0.55)
+    for index, key in enumerate(keys):
+        value = monthly[key]
+        height_value = plot_height * value / highest
+        x = left + step * index + (step - bar) / 2
+        drawing.add(
+            Rect(
+                x,
+                bottom,
+                bar,
+                height_value,
+                fillColor=colors.HexColor("#a8506d"),
+                strokeColor=None,
+            )
+        )
+        drawing.add(
+            String(
+                x + bar / 2,
+                bottom - 12,
+                key[5:] + "." + key[:4],
+                fontName="Kiosk",
+                fontSize=8,
+                textAnchor="middle",
+                fillColor=colors.HexColor("#777a71"),
+            )
+        )
+    drawing.add(
+        String(
+            left - 6,
+            bottom + plot_height - 4,
+            f"{highest:,.0f}".replace(",", " "),
+            fontName="Kiosk",
+            fontSize=8,
+            textAnchor="end",
+            fillColor=colors.HexColor("#777a71"),
+        )
+    )
+    return drawing
 
 
 @router.get("/report.xlsx")
 def xlsx(start_date: date, end_date: date, db: Session = DB):
+    data = report(start_date, end_date, db)
     book = Workbook()
     sheet = book.active
     assert sheet
     sheet.title = "Аналитический отчёт"
-    for i, row in enumerate(lines(report(start_date, end_date, db)), 1):
+    for i, row in enumerate(lines(data), 1):
         for j, value in enumerate(row, 1):
             cell = sheet.cell(i, j, value)
             if isinstance(value, str):
@@ -267,6 +369,56 @@ def xlsx(start_date: date, end_date: date, db: Session = DB):
     for j, width in enumerate((42, 16, 24, 16, 19), 1):
         sheet.column_dimensions[get_column_letter(j)].width = width
     sheet.freeze_panes = "B6"
+    season = data["plan"]
+    plan_sheet = book.create_sheet("План-факт")
+    plan_sheet.append([f"План-факт сезона {season['year']}"])
+    plan_sheet.append(
+        [
+            f"{season['start_date']:%d.%m.%Y} – {season['end_date']:%d.%m.%Y}",
+        ]
+    )
+    plan_sheet.append(["План, руб.", "Факт, руб.", "Отклонение, руб.", "Выполнение, %"])
+    plan_sheet.append(
+        [
+            season["planned_revenue"],
+            season["actual"],
+            season["deviation"],
+            season["completion"] if season["completion"] is not None else "—",
+        ]
+    )
+    plan_sheet.append([])
+    plan_sheet.append(["Дата", "Выручка, руб."])
+    first_row = plan_sheet.max_row
+    for point in season["dynamics"]:
+        plan_sheet.append([point["date"], point["revenue"]])
+    for j, width in enumerate((16, 20, 18, 16), 1):
+        plan_sheet.column_dimensions[get_column_letter(j)].width = width
+    for i in (1, 3, 6):
+        for cell in plan_sheet[i]:
+            cell.fill = PatternFill("solid", fgColor="38584A")
+            cell.font = Font(color="FFFFFF", bold=True)
+    if season["dynamics"]:
+        chart = LineChart()
+        chart.title = "Динамика выручки"
+        chart.y_axis.title = "руб."
+        chart.x_axis.title = "Дата"
+        chart.height = 8
+        chart.width = 18
+        values = Reference(
+            plan_sheet,
+            min_col=2,
+            min_row=first_row,
+            max_row=plan_sheet.max_row,
+        )
+        dates = Reference(
+            plan_sheet,
+            min_col=1,
+            min_row=first_row + 1,
+            max_row=plan_sheet.max_row,
+        )
+        chart.add_data(values, titles_from_data=True)
+        chart.set_categories(dates)
+        plan_sheet.add_chart(chart, "F4")
     output = io.BytesIO()
     book.save(output)
     return Response(
@@ -303,11 +455,13 @@ def pdf(start_date: date, end_date: date, db: Session = DB):
         bottomMargin=36,
         title="Дом пионов · Аналитический отчёт",
     )
-    data = lines(report(start_date, end_date, db))
+    report_data = report(start_date, end_date, db)
+    data = lines(report_data)
     from textwrap import fill
 
     for row in data[5:]:
-        row[0] = fill(row[0], 22)
+        if isinstance(row[0], str):
+            row[0] = fill(row[0], 22)
     table = Table(data, colWidths=[182, 76, 101, 70, 88], repeatRows=5)
     style = [
         ("FONTNAME", (0, 0), (-1, -1), "Kiosk"),
@@ -331,6 +485,29 @@ def pdf(start_date: date, end_date: date, db: Session = DB):
                 ("TEXTCOLOR", (0, i), (-1, i), colors.white),
             ]
         )
+    plan_head = len(data) - 3
+    style.extend(
+        [
+            ("BACKGROUND", (0, plan_head), (-1, plan_head), colors.HexColor("#38584A")),
+            ("TEXTCOLOR", (0, plan_head), (-1, plan_head), colors.white),
+        ]
+    )
     table.setStyle(TableStyle(style))
-    doc.build([table])
+    heading = ParagraphStyle(
+        "KioskHeading",
+        fontName="Kiosk",
+        fontSize=12,
+        leading=16,
+        textColor=colors.HexColor("#38584A"),
+        spaceBefore=10,
+        spaceAfter=6,
+    )
+    season = report_data["plan"]
+    story = [
+        table,
+        Spacer(1, 14),
+        Paragraph(f"План-факт сезона {season['year']}: динамика выручки", heading),
+        revenue_chart(season),
+    ]
+    doc.build(story)
     return Response(output.getvalue(), media_type="application/pdf")
