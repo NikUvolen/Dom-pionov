@@ -30,8 +30,8 @@ const title = computed(
 );
 const tabs: Record<string, string[]> = {
   garden: ["Карта сада", "Остатки", "Журнал срезки"],
-  orders: ["Активные", "Предзаказы", "Выполненные", "Отменённые"],
-  assortment: ["Сорта и цены", "Готовые букеты", "Материалы", "Движение"],
+  orders: ["Активные", "Предзаказы", "Выполненные", "Отменённые", "Все"],
+  assortment: ["Сорта и цены", "Готовые букеты", "Материалы", "Движение", "Нормы"],
   customers: ["Список клиентов", "Скидки"],
   reports: ["План на сезон", "План-факт", "Аналитический отчёт"],
 };
@@ -46,6 +46,8 @@ const sub = ref(0),
     templates: [],
     customers: [],
     loyalty: [],
+    purchases: [],
+    preorder_checks: [],
   }),
   orders = ref<Row[]>([]),
   user = ref<Row | null>(null),
@@ -57,7 +59,11 @@ const sub = ref(0),
   modal = ref(""),
   form = reactive<Row>({}),
   harvest = reactive<Row>({ cut_date: today(), quantity: 1, stage: "BUD" }),
-  position = ref({ x: 0.5, y: 0.5 });
+  position = ref({ x: 0.5, y: 0.5 }),
+  mapZoom = ref(1),
+  showHiddenMaterials = ref(false),
+  reportView = ref("sales"),
+  planHistory = ref<Row[]>([]);
 const currentYear = new Date().getFullYear(),
   plan = ref<Row | null>(null),
   report = ref<Row | null>(null),
@@ -191,6 +197,11 @@ function nextPlotColor() {
 function plotBushCount(id: number) {
   return state.value.bushes.filter((b: Row) => b.plot_id === id).length;
 }
+function bushStatusCount(status: string) {
+  return state.value.bushes.filter(
+    (b: Row) => b.is_active && (b.cut_status || "NONE") === status,
+  ).length;
+}
 async function deletePlot(plot: Row) {
   await action(`/admin/plots/${plot.id}`, {}, "DELETE");
 }
@@ -255,6 +266,7 @@ function open(kind: string, row?: Row) {
               unit: "шт.",
               unit_price: 0,
               stock: 0,
+              min_stock: 0,
               active: true,
             },
             template: {
@@ -266,6 +278,8 @@ function open(kind: string, row?: Row) {
             },
             loyalty: { min_orders: 1, discount_percent: 0 },
             plot: { name: "", points: [], color: nextPlotColor() },
+            customer: { name: "", phone: "" },
+            batch: { expires_on: null, priority: false },
             manual: {
               recipient_name: "",
               recipient_phone: "",
@@ -336,6 +350,8 @@ async function loadReports() {
     plan.value = res;
     Object.assign(planForm, plan.value);
     planRows.value = plan.value?.lines.map((l: Row) => ({ ...l })) || [];
+    planHistory.value = await request("/admin/plan-history?year=" + year);
+    if (version !== reportRequest) return;
     if (section.value === "reports") await preview();
   } catch (e) {
     error.value = (e as Error).message;
@@ -485,6 +501,15 @@ function startOpening(row: Row) {
   open("opening", row);
   form.quantity = 1;
 }
+async function saveCustomer() {
+  const editing = selected.value;
+  await action(
+    editing ? `/admin/customers/${editing.id}/edit` : "/admin/customers/new",
+    { name: form.name, phone: form.phone },
+    editing ? "PATCH" : "POST",
+    close,
+  );
+}
 async function saveBush() {
   if (!selected.value) return;
   await action(
@@ -496,6 +521,7 @@ async function saveBush() {
       variety_id: Number(selected.value.variety_id),
       plot_id: Number(selected.value.plot_id),
       is_active: selected.value.is_active,
+      cut_status: selected.value.cut_status || "NONE",
     },
     "PATCH",
     () => {
@@ -558,7 +584,9 @@ const visibleOrders = computed(() =>
           ? o.is_preorder && !["COMPLETED", "CANCELLED"].includes(o.status)
           : sub.value === 2
             ? o.status === "COMPLETED"
-            : o.status === "CANCELLED"),
+            : sub.value === 3
+              ? o.status === "CANCELLED"
+              : true),
   ),
 );
 const upcoming = computed(() =>
@@ -589,6 +617,18 @@ const activeOrders = computed(
   () =>
     orders.value.filter((o) => !["COMPLETED", "CANCELLED"].includes(o.status))
       .length,
+);
+const preorderCount = computed(
+  () =>
+    orders.value.filter(
+      (o) =>
+        o.is_preorder && !["COMPLETED", "CANCELLED"].includes(o.status),
+    ).length,
+);
+const visibleMaterials = computed(() =>
+  state.value.materials.filter(
+    (m: Row) => showHiddenMaterials.value || m.active,
+  ),
 );
 const mockRows = [1, 2, "…", "N"];
 const display = (rows: Row[]): Row[] =>
@@ -658,8 +698,26 @@ function editOrder(r: Row) {
       form.actual[m.material_id] =
         (form.actual[m.material_id] || 0) + Number(m.quantity);
 }
+function openOrderById(id: number) {
+  const order = orders.value.find((o) => o.id === id);
+  if (order) editOrder(order);
+}
+function startPurchase(material: Row) {
+  open("movement");
+  form.material_id = material.id;
+  form.operation_kind = "IN";
+  form.quantity = Math.max(1, Number(material.need || 0));
+  form.purchase_price = "";
+  form.moved_on = today();
+  form.comment = "Пополнение запаса";
+}
 function advance(status: string) {
-  const patch: Row = { status, is_paid: form.is_paid };
+  const patch: Row = { status };
+  if (
+    selected.value &&
+    ["CREATED", "CONFIRMED"].includes(selected.value.status)
+  )
+    patch.paid_amount = Number(form.paid_amount || 0);
   if (selected.value?.status === "CREATED" && status !== "CANCELLED")
     patch.desired_date = form.desired_date;
   if (status === "ASSEMBLING") patch.actual = form.actual;
@@ -772,6 +830,9 @@ onMounted(() => {
               <span>Активных заказов</span><strong>{{ activeOrders }}</strong>
             </div>
             <div class="owner-stat">
+              <span>Предзаказов</span><strong>{{ preorderCount }}</strong>
+            </div>
+            <div class="owner-stat">
               <span>Выручка за сезон</span
               ><strong>{{ money(plan?.actual) }}</strong>
             </div>
@@ -837,6 +898,79 @@ onMounted(() => {
                 Ближайших заказов пока нет
               </p>
             </div>
+          </div>
+          <div class="owner-split">
+            <div class="owner-card">
+              <h2>Материалы к закупке</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>Материал</th>
+                      <th>Остаток</th>
+                      <th>Минимум</th>
+                      <th>Нужно</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="m in state.purchases" :key="m.id">
+                      <td>{{ m.name }}</td>
+                      <td>{{ m.available }} {{ m.unit }}</td>
+                      <td>{{ m.min_stock }} {{ m.unit }}</td>
+                      <td>{{ Number(m.need).toFixed(2) }} {{ m.unit }}</td>
+                      <td>
+                        <button
+                          class="owner-link"
+                          @click="startPurchase(m)"
+                        >
+                          Пополнить
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-if="!state.purchases.length" class="owner-empty">
+                  Все материалы в наличии
+                </p>
+              </div>
+            </div>
+            <div class="owner-card">
+              <h2>Проверка предзаказов</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>Заказ</th>
+                      <th>Дата</th>
+                      <th>Стеблей</th>
+                      <th>Проверка</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="c in state.preorder_checks"
+                      :key="c.order_id"
+                      class="clickable"
+                      @click="openOrderById(c.order_id)"
+                    >
+                      <td>№ {{ c.order_id }} · {{ c.recipient_name }}</td>
+                      <td>{{ date(c.desired_date) }}</td>
+                      <td>{{ c.quantity }}</td>
+                      <td>
+                        <span v-if="c.ready" class="owner-badge">Достаточно</span
+                        ><span v-else class="error"
+                          >Не хватает: {{ c.missing.join("; ") }}</span
+                        >
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-if="!state.preorder_checks.length" class="owner-empty">
+                  Предзаказов на проверку нет
+                </p>
+              </div>
+            </div>
           </div></template
         >
         <template v-else-if="section === 'garden'"
@@ -865,8 +999,43 @@ onMounted(() => {
                       : "Нажмите на куст или на свободное место внутри участка"
                   }}
                 </p>
+                <div class="owner-map-tools">
+                  <button
+                    type="button"
+                    class="owner-link"
+                    :disabled="mapZoom <= 1"
+                    @click="mapZoom = Math.max(1, mapZoom - 0.25)"
+                  >
+                    −
+                  </button>
+                  <span class="owner-muted"
+                    >{{ Math.round(mapZoom * 100) }}%</span
+                  >
+                  <button
+                    type="button"
+                    class="owner-link"
+                    :disabled="mapZoom >= 2.5"
+                    @click="mapZoom = Math.min(2.5, mapZoom + 0.25)"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    class="owner-link"
+                    @click="mapZoom = 1"
+                  >
+                    Сброс
+                  </button>
+                </div>
                 <div class="map-scroll">
-                  <div class="owner-map" @click="mapClick">
+                  <div
+                    class="owner-map"
+                    :style="{
+                      width: `${mapZoom * 100}%`,
+                      minWidth: `${570 * mapZoom}px`,
+                    }"
+                    @click="mapClick"
+                  >
                     <img
                       class="owner-map-image"
                       src="/assets/garden-map.webp"
@@ -896,6 +1065,8 @@ onMounted(() => {
                       :class="{
                         selected: selected?.id === b.id,
                         removed: !b.is_active,
+                        'cut-partial': b.cut_status === 'PARTIAL',
+                        'cut-done': b.cut_status === 'DONE',
                       }"
                       :style="{
                         left: `${Number(b.x_norm) * 100}%`,
@@ -907,6 +1078,12 @@ onMounted(() => {
                     ></button>
                   </div>
                 </div>
+                <p class="owner-muted">
+                  Срезка: не тронут —
+                  {{ bushStatusCount('NONE') }} · частично —
+                  {{ bushStatusCount('PARTIAL') }} · завершён —
+                  {{ bushStatusCount('DONE') }}
+                </p>
               </div>
               <div class="owner-card">
                 <template v-if="selected"
@@ -957,6 +1134,12 @@ onMounted(() => {
                       >Статус<select v-model="selected.is_active">
                         <option :value="true">Активен</option>
                         <option :value="false">Удалён</option>
+                      </select></label
+                    ><label
+                      >Срезка<select v-model="selected.cut_status">
+                        <option value="NONE">Не тронут</option>
+                        <option value="PARTIAL">Частично</option>
+                        <option value="DONE">Завершён</option>
                       </select></label
                     >
                     <div class="wide">
@@ -1049,6 +1232,8 @@ onMounted(() => {
                       <th>Стадия</th>
                       <th>Дата</th>
                       <th>Остаток</th>
+                      <th>Пригодна до</th>
+                      <th>Приоритет</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -1065,6 +1250,29 @@ onMounted(() => {
                       <td>{{ r._mock ? "ДД.ММ.ГГГГ" : date(r.cut_date) }}</td>
                       <td>{{ r._mock ? "Количество" : r.stock }}</td>
                       <td>
+                        <template v-if="r._mock">ДД.ММ.ГГГГ</template
+                        ><template v-else-if="r.expires_on">
+                          {{ date(r.expires_on) }}
+                          <span
+                            v-if="
+                              r.expires_on < today()
+                            "
+                            class="error"
+                            >истёк</span
+                          >
+                        </template>
+                        <template v-else>—</template>
+                      </td>
+                      <td>
+                        {{
+                          r._mock
+                            ? "Да"
+                            : r.priority
+                              ? "В первую очередь"
+                              : "—"
+                        }}
+                      </td>
+                      <td>
                         <div class="owner-row-actions">
                           <button
                             class="owner-link"
@@ -1080,6 +1288,12 @@ onMounted(() => {
                             @click="startOpening(r)"
                           >
                             Раскрылись
+                          </button>
+                          <button
+                            class="owner-link"
+                            @click="open('batch', r)"
+                          >
+                            Срок
                           </button>
                         </div>
                       </td>
@@ -1219,7 +1433,9 @@ onMounted(() => {
                           ? "Статус"
                           : r.is_paid
                             ? "Оплачен"
-                            : "Не оплачен"
+                            : Number(r.paid_amount) > 0
+                              ? `Получено ${money(r.paid_amount)}`
+                              : "Не оплачен"
                       }}
                     </td>
                     <td>{{ r._mock ? "Сумма" : money(r.total) }}</td>
@@ -1246,6 +1462,9 @@ onMounted(() => {
                   <tr>
                     <th>Название</th>
                     <th>Состав</th>
+                    <th>Стеблей</th>
+                    <th>Цена</th>
+                    <th>Наличие</th>
                     <th>Публикация</th>
                     <th></th>
                   </tr>
@@ -1262,6 +1481,19 @@ onMounted(() => {
                           )
                           .join(", ") || "—"
                       }}
+                    </td>
+                    <td>
+                      {{
+                        r.flowers?.reduce(
+                          (n: number, f: Row) => n + Number(f.quantity),
+                          0,
+                        ) || 0
+                      }}
+                    </td>
+                    <td>{{ money(r.price) }}</td>
+                    <td>
+                      <span v-if="r.available" class="owner-badge">В наличии</span
+                      ><span v-else class="error">Нет в наличии</span>
                     </td>
                     <td>{{ r.published ? "Опубликован" : "Черновик" }}</td>
                     <td>
@@ -1280,7 +1512,16 @@ onMounted(() => {
         >
         <template v-else-if="section === 'assortment' && sub === 2"
           ><div class="owner-card">
-            <h2>Материалы</h2>
+            <div class="owner-card-head">
+              <h2>Материалы</h2>
+              <label class="owner-toggle"
+                ><input
+                  type="checkbox"
+                  v-model="showHiddenMaterials"
+                />
+                Показать скрытые</label
+              >
+            </div>
             <div class="owner-table-wrap">
               <table class="owner-table">
                 <thead>
@@ -1292,13 +1533,15 @@ onMounted(() => {
                     <th>Ед.</th>
                     <th>Цена</th>
                     <th>Остаток</th>
+                    <th>Минимум</th>
+                    <th>В заказах</th>
                     <th>Статус</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr
-                    v-for="(r, i) in display(state.materials)"
+                    v-for="(r, i) in display(visibleMaterials)"
                     :key="r._mock || i"
                   >
                     <td>{{ r._mock || i + 1 }}</td>
@@ -1315,18 +1558,45 @@ onMounted(() => {
                     <td>{{ r._mock ? "Ед." : r.unit }}</td>
                     <td>{{ r._mock ? "Цена" : money(r.unit_price) }}</td>
                     <td>{{ r._mock ? "Количество" : r.stock }}</td>
+                    <td>{{ r._mock ? "Минимум" : r.min_stock }}</td>
+                    <td>{{ r._mock ? "Резерв" : (r.reserved ?? 0) }}</td>
                     <td>
-                      {{ r._mock ? "Статус" : r.active ? "Активен" : "Скрыт" }}
+                      <span
+                        v-if="
+                          !r._mock &&
+                          Number(r.min_stock) > 0 &&
+                          Number(r.available) < Number(r.min_stock)
+                        "
+                        class="error"
+                        >К закупке</span
+                      >
+                      <template v-else>{{
+                        r._mock ? "Статус" : r.active ? "Активен" : "Скрыт"
+                      }}</template>
                     </td>
                     <td>
-                      <button class="owner-link" @click="open('material', r)">
-                        Изменить
-                      </button>
+                      <div class="owner-row-actions">
+                        <button
+                          class="owner-link"
+                          @click="open('material', r)"
+                        >
+                          Изменить
+                        </button>
+                        <button
+                          class="owner-link"
+                          @click="startPurchase(r)"
+                        >
+                          Пополнить
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
               </table>
-              <p v-if="!isMock && !state.materials.length" class="owner-empty">
+              <p
+                v-if="!isMock && !visibleMaterials.length"
+                class="owner-empty"
+              >
                 Материалов пока нет
               </p>
             </div>
@@ -1383,6 +1653,46 @@ onMounted(() => {
             </div>
           </div></template
         >
+        <template v-else-if="section === 'assortment' && sub === 4"
+          ><div class="owner-card">
+            <h2>Нормы расхода</h2>
+            <p class="owner-muted">
+              Количество материала, закладываемое в один букет. При сборке
+              расход можно уточнить, цена заказа не меняется.
+            </p>
+            <div class="owner-table-wrap">
+              <table class="owner-table">
+                <thead>
+                  <tr>
+                    <th>Материал</th>
+                    <th>Вид</th>
+                    <th>Единица</th>
+                    <th>На букет</th>
+                    <th>Остаток</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="m in state.materials" :key="m.id">
+                    <td>{{ m.name }}</td>
+                    <td>{{ label(m.kind) }}</td>
+                    <td>{{ m.unit }}</td>
+                    <td>{{ m.per_bouquet }}</td>
+                    <td>{{ m.stock }}</td>
+                    <td>
+                      <button
+                        class="owner-link"
+                        @click="open('material', m)"
+                      >
+                        Изменить
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div></template
+        >
         <template v-else-if="section === 'customers'"
           ><div class="owner-card">
             <div class="owner-card-head">
@@ -1392,7 +1702,13 @@ onMounted(() => {
                 class="owner-button"
                 @click="open('loyalty')"
               >
-                + Добавить правило
+                + Добавить правило</button
+              ><button
+                v-if="sub === 0"
+                class="owner-button"
+                @click="open('customer')"
+              >
+                + Добавить клиента
               </button>
             </div>
             <div class="owner-table-wrap">
@@ -1403,6 +1719,7 @@ onMounted(() => {
                     <th>Имя</th>
                     <th>Телефон</th>
                     <th>Выполненных оплаченных заказов</th>
+                    <th>Сумма покупок</th>
                     <th>Скидка</th>
                     <th></th>
                   </tr>
@@ -1416,6 +1733,7 @@ onMounted(() => {
                     <td>{{ r._mock ? "Покупатель " + r._mock : r.name }}</td>
                     <td>{{ r._mock ? "Телефон" : r.phone }}</td>
                     <td>{{ r._mock ? "Количество" : r.paid_orders }}</td>
+                    <td>{{ r._mock ? "Сумма" : money(r.total) }}</td>
                     <td>
                       {{ r._mock ? "Процент" : Number(r.discount) + " %" }}
                     </td>
@@ -1537,6 +1855,41 @@ onMounted(() => {
                   </button>
                 </div>
               </form>
+            </div>
+            <div class="owner-card">
+              <h2>История планов</h2>
+              <div class="owner-table-wrap">
+                <table class="owner-table">
+                  <thead>
+                    <tr>
+                      <th>Сохранён</th>
+                      <th>Период</th>
+                      <th>План выручки</th>
+                      <th>Строк</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="v in planHistory" :key="v.id">
+                      <td>
+                        {{
+                          new Date(v.saved_at).toLocaleString("ru-RU", {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })
+                        }}
+                      </td>
+                      <td>
+                        {{ date(v.start_date) }} – {{ date(v.end_date) }}
+                      </td>
+                      <td>{{ money(v.planned_revenue) }}</td>
+                      <td>{{ v.lines?.length || 0 }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p v-if="!planHistory.length" class="owner-empty">
+                  История появится после сохранения плана
+                </p>
+              </div>
             </div></template
           ><template v-else-if="sub === 1"
             ><div class="owner-card">
@@ -1634,57 +1987,142 @@ onMounted(() => {
                       : report.loss_percent + " %"
                 }}
               </p>
-              <div class="owner-table-wrap">
-                <table class="owner-table">
-                  <thead>
-                    <tr>
-                      <th>№</th>
-                      <th>Сорт</th>
-                      <th>Продано</th>
-                      <th>Срезано</th>
-                      <th>Списано</th>
-                      <th>Выручка</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(r, i) in display(report?.rows || [])"
-                      :key="r._mock || i"
-                    >
-                      <td>{{ r._mock || i + 1 }}</td>
-                      <td>{{ r._mock ? "Сорт " + r._mock : r.name }}</td>
-                      <td>{{ r._mock ? "Количество" : r.sold }}</td>
-                      <td>{{ r._mock ? "Количество" : r.cut }}</td>
-                      <td>{{ r._mock ? "Количество" : r.written_off }}</td>
-                      <td>{{ r._mock ? "Сумма" : money(r.revenue) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+              <div class="owner-tabs owner-report-tabs">
+                <button
+                  v-for="tab in [
+                    ['sales', 'Продажи'],
+                    ['varieties', 'Сорта'],
+                    ['plots', 'Урожайность'],
+                    ['materials', 'Материалы'],
+                    ['customers', 'Клиенты'],
+                  ]"
+                  :key="tab[0]"
+                  :class="{ active: reportView === tab[0] }"
+                  @click="reportView = tab[0]"
+                >
+                  {{ tab[1] }}
+                </button>
               </div>
-              <h3 style="margin-top: 20px">Расход материалов</h3>
-              <div class="owner-table-wrap">
-                <table class="owner-table">
-                  <thead>
-                    <tr>
-                      <th>№</th>
-                      <th>Материал</th>
-                      <th>Единица</th>
-                      <th>Количество</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(r, i) in display(report?.materials || [])"
-                      :key="r._mock || i"
-                    >
-                      <td>{{ r._mock || i + 1 }}</td>
-                      <td>{{ r._mock ? "Материал " + r._mock : r.name }}</td>
-                      <td>{{ r._mock ? "Ед." : r.unit }}</td>
-                      <td>{{ r._mock ? "Количество" : r.quantity }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <template v-if="reportView === 'sales'">
+                <h3>Динамика продаж за период</h3>
+                <RevenueChart :series="report?.dynamics || []" />
+              </template>
+              <template v-else-if="reportView === 'varieties'">
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>№</th>
+                        <th>Сорт</th>
+                        <th>Продано</th>
+                        <th>Срезано</th>
+                        <th>Списано</th>
+                        <th>Выручка</th>
+                        <th>Доля</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(r, i) in display(report?.rows || [])"
+                        :key="r._mock || i"
+                      >
+                        <td>{{ r._mock || i + 1 }}</td>
+                        <td>{{ r._mock ? "Сорт " + r._mock : r.name }}</td>
+                        <td>{{ r._mock ? "Количество" : r.sold }}</td>
+                        <td>{{ r._mock ? "Количество" : r.cut }}</td>
+                        <td>{{ r._mock ? "Количество" : r.written_off }}</td>
+                        <td>{{ r._mock ? "Сумма" : money(r.revenue) }}</td>
+                        <td>
+                          {{ r._mock ? "Процент" : Number(r.share) + " %" }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
+              <template v-else-if="reportView === 'plots'">
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>Участок</th>
+                        <th>Кустов</th>
+                        <th>Срезано, шт.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="p in report?.plots || []" :key="p.name">
+                        <td>{{ p.name }}</td>
+                        <td>{{ p.bushes }}</td>
+                        <td>{{ p.cut }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p v-if="!(report?.plots || []).length" class="owner-empty">
+                    Нет данных по участкам
+                  </p>
+                </div>
+              </template>
+              <template v-else-if="reportView === 'materials'">
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>№</th>
+                        <th>Материал</th>
+                        <th>Единица</th>
+                        <th>Количество</th>
+                        <th>Стоимость</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(r, i) in display(report?.materials || [])"
+                        :key="r._mock || i"
+                      >
+                        <td>{{ r._mock || i + 1 }}</td>
+                        <td>
+                          {{ r._mock ? "Материал " + r._mock : r.name }}
+                        </td>
+                        <td>{{ r._mock ? "Ед." : r.unit }}</td>
+                        <td>{{ r._mock ? "Количество" : r.quantity }}</td>
+                        <td>{{ r._mock ? "Сумма" : money(r.cost) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
+              <template v-else>
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>Покупатель</th>
+                        <th>Заказов</th>
+                        <th>Сумма</th>
+                        <th>Повторный</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="c in report?.customers || []"
+                        :key="c.name"
+                      >
+                        <td>{{ c.name }}</td>
+                        <td>{{ c.orders }}</td>
+                        <td>{{ money(c.total) }}</td>
+                        <td>{{ c.repeat ? "Да" : "Нет" }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p
+                    v-if="!(report?.customers || []).length"
+                    class="owner-empty"
+                  >
+                    За период покупок нет
+                  </p>
+                </div>
+              </template>
               <template v-if="report?.plan"
                 ><h3 style="margin-top: 24px">
                   План-факт сезона {{ report.plan.year }}
@@ -1722,6 +2160,38 @@ onMounted(() => {
                     </tbody>
                   </table>
                 </div>
+                <h3 style="margin-top: 20px">План-факт по месяцам</h3>
+                <div class="owner-table-wrap">
+                  <table class="owner-table">
+                    <thead>
+                      <tr>
+                        <th>Месяц</th>
+                        <th>План</th>
+                        <th>Факт</th>
+                        <th>Выполнение</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="m in report.plan.monthly || []"
+                        :key="m.month"
+                      >
+                        <td>{{ m.month }}</td>
+                        <td>{{ money(m.plan) }}</td>
+                        <td>{{ money(m.actual) }}</td>
+                        <td>
+                          {{
+                            m.completion == null
+                              ? "—"
+                              : Number(m.completion).toLocaleString("ru-RU", {
+                                  maximumFractionDigits: 2,
+                                }) + " %"
+                          }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <h3 style="margin-top: 24px">Динамика выручки</h3>
                 <RevenueChart :series="report.plan.dynamics || []" /></template
               >
@@ -1739,6 +2209,8 @@ onMounted(() => {
                 {
                   plot: "Участки сада",
                   client: "История заказов",
+                  customer: "Клиент",
+                  batch: "Партия срезки",
                   cuts: "Срезка по сортам",
                   opening: "Изменение стадии",
                   variety: "Карточка сорта",
@@ -1853,6 +2325,12 @@ onMounted(() => {
               min="0"
               step="0.01"
               required /></label
+          ><label
+            >Минимальный запас<input
+              v-model.number="form.min_stock"
+              type="number"
+              min="0"
+              step="0.001" /></label
           ><label v-if="!selected"
             >Начальный остаток<input
               v-model.number="form.stock"
@@ -2189,7 +2667,11 @@ onMounted(() => {
           <div class="owner-form">
             <p class="wide">
               {{ label(selected.status) }} ·
-              {{ selected.is_paid ? "Оплачен" : "Не оплачен" }}
+              {{
+                selected.is_paid
+                  ? "Оплачен полностью"
+                  : `Получено ${money(selected.paid_amount || 0)} из ${money(selected.total)}`
+              }}
             </p>
             <p v-if="selected.missing?.length" class="wide error">
               До сборки требуется срезка. Не хватает:
@@ -2202,10 +2684,14 @@ onMounted(() => {
                   required /></label
               ><label v-if="['CREATED', 'CONFIRMED'].includes(selected.status)"
                 ><span
-                  ><input type="checkbox" v-model="form.is_paid" />
-                  Оплачен</span
-                ></label
-              ><template v-if="selected.status === 'CONFIRMED'"
+                  >Получено, ₽ (итого
+                  {{ money(selected.total) }})<input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    :max="Number(selected.total)"
+                    v-model.number="form.paid_amount" /></span
+              ></label><template v-if="selected.status === 'CONFIRMED'"
                 ><label v-for="(_, id) in form.actual" :key="id"
                   >Расход · {{ mname(id)
                   }}<input
@@ -2251,8 +2737,17 @@ onMounted(() => {
           </div>
         </div>
         <div v-else-if="modal === 'client' && selected">
-          <h3>{{ selected.name }}</h3>
+          <div class="owner-card-head">
+            <h3>{{ selected.name }}</h3>
+            <button class="owner-link" @click="open('customer', selected)">
+              Изменить клиента
+            </button>
+          </div>
           <p>{{ selected.phone }} · Скидка {{ Number(selected.discount) }} %</p>
+          <p>
+            Покупок: {{ selected.paid_orders }} · Сумма:
+            {{ money(selected.total) }}
+          </p>
           <p
             v-for="r in orders.filter((o) => o.customer_id === selected?.id)"
             :key="r.id"
@@ -2261,6 +2756,24 @@ onMounted(() => {
             {{ money(r.total) }}
           </p>
         </div>
+        <form
+          v-else-if="modal === 'customer'"
+          class="owner-form"
+          @submit.prevent="saveCustomer"
+        >
+          <label class="wide"
+            >Имя<input v-model="form.name" required /></label
+          ><label class="wide"
+            >Телефон<input
+              v-model="form.phone"
+              type="tel"
+              placeholder="+7"
+              required
+          /></label>
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">Сохранить</button>
+          </div>
+        </form>
         <form
           v-else-if="modal === 'plot'"
           class="owner-form"
@@ -2378,6 +2891,36 @@ onMounted(() => {
                 Удалить
               </button>
             </div>
+          </div>
+        </form>
+        <form
+          v-else-if="modal === 'batch' && selected"
+          class="owner-form"
+          @submit.prevent="
+            action(
+              `/admin/batches/${selected.id}/edit`,
+              {
+                expires_on: form.expires_on || null,
+                priority: !!form.priority,
+              },
+              'PATCH',
+              close,
+            )
+          "
+        >
+          <label class="wide"
+            >Срок хранения (пригодна до)<DateInput
+              v-model="form.expires_on" /></label
+          ><label class="wide"
+            ><span
+              ><input v-model="form.priority" type="checkbox" /> Реализовать в
+              первую очередь</span
+            ></label
+          >
+          <div class="wide">
+            <button class="owner-button" :disabled="busy">
+              Сохранить партию
+            </button>
           </div>
         </form>
         <form

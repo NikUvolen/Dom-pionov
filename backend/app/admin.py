@@ -13,9 +13,19 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .auth import csrf, current_user, require_seller
+from .auth import csrf, current_user, normalize_phone, require_seller
 from .catalog import materials_json, row, templates_json, varieties_json
-from .daily import Cut, Harvest, check_loss, confirm, cuts, once, shortages, today
+from .daily import (
+    Cut,
+    Harvest,
+    check_loss,
+    confirm,
+    cuts,
+    once,
+    preorder_checks,
+    shortages,
+    today,
+)
 from .db import get_db
 from .kiosk_service import (
     available_flowers,
@@ -143,7 +153,11 @@ def order_photo(id: int, file: UploadFile = File(...), db: Session = Depends(get
 def state(db: Session = Depends(get_db)):
     held = held_flowers(db)
     batches = []
-    for batch in db.scalars(select(CutBatch).order_by(CutBatch.cut_date, CutBatch.id)):
+    for batch in db.scalars(
+        select(CutBatch).order_by(
+            CutBatch.priority.desc(), CutBatch.cut_date, CutBatch.id
+        )
+    ):
         key = (batch.variety_id, batch.stage)
         taken = min(batch.stock, held.get(key, 0))
         held[key] = held.get(key, 0) - taken
@@ -157,19 +171,45 @@ def state(db: Session = Depends(get_db)):
                 Order.is_paid.is_(True),
             )
         )
+        total = db.scalar(
+            select(func.coalesce(func.sum(Order.total), 0)).where(
+                Order.customer_id == c.id,
+                Order.status == "COMPLETED",
+                Order.is_paid.is_(True),
+            )
+        )
         discount = db.scalar(
             select(LoyaltyRule.discount_percent)
             .where(LoyaltyRule.min_orders <= paid)
             .order_by(LoyaltyRule.min_orders.desc())
             .limit(1)
         )
-        customers.append({**row(c), "paid_orders": paid, "discount": discount or 0})
+        customers.append(
+            {
+                **row(c),
+                "paid_orders": paid,
+                "total": total,
+                "discount": discount or 0,
+            }
+        )
+    materials_rows = materials_json(db, True)
+    purchases = []
+    for m in materials_rows:
+        minimum = Decimal(str(m.get("min_stock") or 0))
+        available = Decimal(str(m["available"]))
+        if minimum and available < minimum:
+            purchases.append(
+                {
+                    **m,
+                    "need": minimum - available,
+                }
+            )
     return {
         "plots": [row(x) for x in db.scalars(select(Plot).order_by(Plot.id))],
         "bushes": [row(x) for x in db.scalars(select(Bush).order_by(Bush.id))],
         "varieties": varieties_json(db, True),
         "batches": batches,
-        "materials": materials_json(db, True),
+        "materials": materials_rows,
         "movements": [
             row(x)
             for x in db.scalars(
@@ -184,6 +224,8 @@ def state(db: Session = Depends(get_db)):
             row(x)
             for x in db.scalars(select(LoyaltyRule).order_by(LoyaltyRule.min_orders))
         ],
+        "purchases": purchases,
+        "preorder_checks": preorder_checks(db),
     }
 
 
@@ -248,7 +290,7 @@ def write_off(data: dict[str, Any], db: Session = Depends(get_db)):
                 CutBatch.stock > 0,
                 CutBatch.cut_date <= day,
             )
-            .order_by(CutBatch.cut_date, CutBatch.id)
+            .order_by(CutBatch.priority.desc(), CutBatch.cut_date, CutBatch.id)
         )
     )
     if qty > sum(batch.stock for batch in batches):
@@ -348,7 +390,27 @@ def patch_order(
     new = data.get("status", order.status)
     if new != order.status and new not in TRANSITIONS[order.status]:
         raise HTTPException(422, "Недопустимый переход статуса")
-    if "is_paid" in data:
+    if "paid_amount" in data:
+        try:
+            amount = Decimal(str(data["paid_amount"]))
+            if (
+                not amount.is_finite()
+                or amount < 0
+                or amount != amount.quantize(Decimal("0.01"))
+                or amount > order.total
+            ):
+                raise ValueError()
+        except ArithmeticError, ValueError, TypeError:
+            raise HTTPException(422, "Проверьте полученную сумму") from None
+        if amount < order.total and original in (
+            "ASSEMBLING",
+            "ASSEMBLED",
+            "DELIVERY_PENDING",
+        ):
+            raise HTTPException(409, "Сборка уже началась")
+        order.paid_amount = amount
+        order.is_paid = amount >= order.total
+    elif "is_paid" in data:
         if not isinstance(data["is_paid"], bool):
             raise HTTPException(422, "Некорректный признак оплаты")
         if order.status in ("COMPLETED", "CANCELLED"):
@@ -360,6 +422,7 @@ def patch_order(
         ):
             raise HTTPException(409, "Сборка уже началась")
         order.is_paid = data["is_paid"]
+        order.paid_amount = order.total if data["is_paid"] else Decimal(0)
     if "desired_date" in data:
         try:
             day = date.fromisoformat(data["desired_date"])
@@ -511,6 +574,8 @@ def validate_resource(db, resource, vals, obj=None):
             type(year) is not int or not 1800 <= year <= today().year
         ):
             raise HTTPException(422, "Проверьте год посадки")
+        if vals.get("cut_status", "NONE") not in ("NONE", "PARTIAL", "DONE"):
+            raise HTTPException(422, "Проверьте состояние срезки")
         if vals.get("is_active", getattr(obj, "is_active", True)):
             try:
                 x, y = [
@@ -553,6 +618,7 @@ def validate_resource(db, resource, vals, obj=None):
         "unit_price",
         "per_bouquet",
         "stock",
+        "min_stock",
         "discount_percent",
         "expected_buds",
         "expected_open",
@@ -717,3 +783,72 @@ def delete_plot(id: int, db: Session = Depends(get_db)):
     db.delete(plot)
     commit(db)
     return {"ok": True}
+
+
+@router.patch("/batches/{id}/edit", dependencies=[Depends(csrf), Depends(once)])
+def update_batch(id: int, data: dict[str, Any], db: Session = Depends(get_db)):
+    batch = get(db, CutBatch, id)
+    if "expires_on" in data:
+        try:
+            day = date.fromisoformat(data["expires_on"]) if data["expires_on"] else None
+        except TypeError, ValueError:
+            raise HTTPException(422, "Проверьте срок хранения") from None
+        if day is not None and day < batch.cut_date:
+            raise HTTPException(422, "Срок не может быть раньше срезки")
+        batch.expires_on = day
+    if "priority" in data:
+        if not isinstance(data["priority"], bool):
+            raise HTTPException(422, "Проверьте приоритет")
+        batch.priority = data["priority"]
+    commit(db)
+    return row(batch)
+
+
+@router.post("/customers/new", dependencies=[Depends(csrf), Depends(once)])
+def add_customer(data: dict[str, Any], db: Session = Depends(get_db)):
+    name = str(data.get("name") or "").strip()
+    if not name or len(name) > 200:
+        raise HTTPException(422, "Укажите имя")
+    phone = normalize_phone(str(data.get("phone") or ""))
+    if db.scalar(select(Customer).where(Customer.phone == phone)):
+        raise HTTPException(409, "Клиент с таким телефоном уже есть")
+    user = db.scalar(select(User).where(User.phone == phone))
+    customer = Customer(
+        name=name,
+        phone=phone,
+        user_id=user.id if user else None,
+    )
+    db.add(customer)
+    try:
+        commit(db)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Клиент с таким телефоном уже есть") from None
+    return row(customer)
+
+
+@router.patch("/customers/{id}/edit", dependencies=[Depends(csrf), Depends(once)])
+def edit_customer(id: int, data: dict[str, Any], db: Session = Depends(get_db)):
+    customer = get(db, Customer, id)
+    name = str(data.get("name") or customer.name).strip()
+    if not name or len(name) > 200:
+        raise HTTPException(422, "Укажите имя")
+    phone = normalize_phone(str(data.get("phone") or customer.phone))
+    other = db.scalar(
+        select(Customer).where(Customer.phone == phone, Customer.id != customer.id)
+    )
+    if other:
+        raise HTTPException(409, "Клиент с таким телефоном уже есть")
+    customer.name = name
+    customer.phone = phone
+    if customer.user_id:
+        user = db.get(User, customer.user_id)
+        if user:
+            user.name = name
+            user.phone = phone
+    try:
+        commit(db)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Клиент с таким телефоном уже есть") from None
+    return row(customer)

@@ -394,6 +394,62 @@
   opacity: 0.4;
   cursor: default;
 }
+.owner-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.owner-map-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 8px;
+}
+.owner-map-tools .owner-link {
+  font-size: 18px;
+  line-height: 1;
+}
+.owner-map-tools .owner-link:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.owner .owner-bush.cut-partial {
+  background: radial-gradient(
+    circle at 35% 30%,
+    #f3dfb0 0,
+    #d5a548 60%,
+    #b9842c 100%
+  );
+}
+.owner .owner-bush.cut-done {
+  background: radial-gradient(
+    circle at 35% 30%,
+    #c9d8be 0,
+    #819970 60%,
+    #617a50 100%
+  );
+  opacity: 0.75;
+}
+.owner-report-tabs {
+  margin-bottom: 18px;
+}
+.owner-report-tabs button {
+  border: 0;
+  background: none;
+  padding: 8px 0 10px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.owner-report-tabs button.active {
+  color: #93445e;
+  border-bottom-color: #a8506d;
+  font-weight: 600;
+}
 .owner-bush {
   position: absolute;
   transform: translate(-50%, -50%);

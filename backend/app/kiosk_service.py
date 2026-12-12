@@ -109,7 +109,7 @@ def consume(db: Session, order_id: int, actual=None):
                 CutBatch.stage == stage,
                 CutBatch.stock > 0,
             )
-            .order_by(CutBatch.cut_date, CutBatch.id)
+            .order_by(CutBatch.priority.desc(), CutBatch.cut_date, CutBatch.id)
             .with_for_update()
         ).all()
         for batch in batches:

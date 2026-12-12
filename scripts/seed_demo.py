@@ -130,6 +130,7 @@ def seed():
                 unit=unit,
                 unit_price=price,
                 stock=100,
+                min_stock=20,
             )
             materials.append(mat)
             add(

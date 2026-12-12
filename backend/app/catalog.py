@@ -73,6 +73,7 @@ def materials_json(db: Session, all_rows=False):
         {
             **row(m),
             "available": max(Decimal(0), m.stock - held.get(m.id, Decimal(0))),
+            "reserved": held.get(m.id, Decimal(0)),
             "kind_code": m.category or m.kind,
             "color_ref": {"hex_code": m.color, "name": m.name, "id": m.id},
             "sale_price": m.unit_price,

@@ -27,9 +27,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .auth import csrf, require_seller
+from .catalog import row as record
 from .daily import once
 from .db import get_db
 from .models import (
+    Bush,
+    Customer,
     CutBatch,
     FlowerVariety,
     FlowerWriteOff,
@@ -39,6 +42,8 @@ from .models import (
     OrderItem,
     OrderItemFlower,
     PlanLine,
+    PlanVersion,
+    Plot,
     SeasonPlan,
 )
 
@@ -149,8 +154,38 @@ def save_plan(data: Target, db: Session = DB):
     for line in lines:
         line.plan_id = pid
         db.add(line)
+    db.add(
+        PlanVersion(
+            year=data.year,
+            start_date=data.start_date,
+            end_date=data.end_date,
+            planned_revenue=values["planned_revenue"],
+            lines=[
+                {
+                    "variety_id": line.variety_id,
+                    "quantity": line.quantity,
+                    "unit_price": amount(line.unit_price),
+                }
+                for line in lines
+            ],
+        )
+    )
     db.commit()
     return plan(data.year, db)
+
+
+@router.get("/plan-history")
+def plan_history(year: int, db: Session = DB):
+    if not 1900 <= year <= 9998:
+        raise HTTPException(422, "Укажите корректный год")
+    return [
+        record(version)
+        for version in db.scalars(
+            select(PlanVersion)
+            .where(PlanVersion.year == year)
+            .order_by(PlanVersion.saved_at.desc(), PlanVersion.id.desc())
+        )
+    ]
 
 
 @router.get("/report")
@@ -199,28 +234,137 @@ def report(start_date: date, end_date: date, db: Session = DB):
     ):
         rows[key]["sold"] += qty
         rows[key]["revenue"] += qty * price * (100 - discount) / 100
+    variety_revenue = sum(row["revenue"] for row in rows.values())
     for row in rows.values():
-        row["revenue"] = amount(row["revenue"])
+        revenue_value = row["revenue"]
+        row["share"] = (
+            amount(Decimal(100) * revenue_value / variety_revenue)
+            if variety_revenue
+            else 0
+        )
+        row["revenue"] = amount(revenue_value)
     cut = sum(row["cut"] for row in rows.values())
     lost = sum(row["written_off"] for row in rows.values())
+    daily = defaultdict(Decimal)
+    for stamp, total_value in db.execute(
+        select(Order.completed_at, Order.total).where(*filters)
+    ):
+        daily[stamp.astimezone(ZONE).date()] += total_value
+    costs = {}
+    for material_id, price in db.execute(
+        select(MaterialMovement.material_id, MaterialMovement.purchase_price)
+        .where(
+            MaterialMovement.operation_kind == "IN",
+            MaterialMovement.purchase_price.is_not(None),
+        )
+        .order_by(MaterialMovement.id)
+    ):
+        costs[material_id] = price
+    material_rows = []
+    for material_id, name, unit, qty in db.execute(
+        select(
+            Material.id,
+            Material.name,
+            Material.unit,
+            func.sum(MaterialMovement.quantity),
+        )
+        .join(MaterialMovement)
+        .where(
+            MaterialMovement.operation_kind == "OUT",
+            MaterialMovement.moved_on.between(start_date, end_date),
+        )
+        .group_by(Material.id)
+        .order_by(Material.name, Material.id)
+    ):
+        cost = Decimal(qty) * (costs.get(material_id) or Decimal(0))
+        material_rows.append(
+            {
+                "name": name,
+                "unit": unit,
+                "quantity": float(qty),
+                "cost": amount(cost),
+            }
+        )
+    plots = []
+    for plot in db.scalars(select(Plot).order_by(Plot.name, Plot.id)):
+        bushes = db.scalar(
+            select(func.count(Bush.id)).where(
+                Bush.plot_id == plot.id, Bush.is_active.is_(True)
+            )
+        )
+        cut_qty = db.scalar(
+            select(func.sum(CutBatch.initial_qty))
+            .join(Bush, Bush.id == CutBatch.bush_id)
+            .where(
+                Bush.plot_id == plot.id,
+                CutBatch.cut_date.between(start_date, end_date),
+            )
+        )
+        plots.append(
+            {
+                "name": plot.name,
+                "bushes": bushes or 0,
+                "cut": int(cut_qty or 0),
+            }
+        )
+    customers = [
+        {
+            "name": name,
+            "orders": orders_count,
+            "total": amount(total_value or 0),
+            "repeat": orders_count > 1,
+        }
+        for name, orders_count, total_value in db.execute(
+            select(
+                Customer.name,
+                func.count(Order.id),
+                func.sum(Order.total),
+            )
+            .join(Order, Order.customer_id == Customer.id)
+            .where(*filters)
+            .group_by(Customer.id)
+            .order_by(func.count(Order.id).desc(), Customer.name)
+        )
+    ]
+    plan_data = plan(start_date.year, db)
+    season_daily = {
+        point["date"]: Decimal(str(point["revenue"])) for point in plan_data["dynamics"]
+    }
+    monthly = []
+    cursor = plan_data["start_date"].replace(day=1)
+    total_days = (plan_data["end_date"] - plan_data["start_date"]).days + 1
+    while cursor <= plan_data["end_date"]:
+        next_month = (cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_end = min(next_month - timedelta(days=1), plan_data["end_date"])
+        days = (month_end - cursor).days + 1
+        planned = (
+            Decimal(plan_data["planned_revenue"]) * days / total_days
+            if total_days
+            else Decimal(0)
+        )
+        actual = sum(
+            (
+                value
+                for day, value in season_daily.items()
+                if cursor <= day <= month_end
+            ),
+            Decimal(0),
+        )
+        monthly.append(
+            {
+                "month": cursor.strftime("%Y-%m"),
+                "plan": amount(planned),
+                "actual": amount(actual),
+                "completion": amount(Decimal(100) * actual / planned)
+                if planned
+                else None,
+            }
+        )
+        cursor = next_month
     return {
         "start_date": start_date,
         "end_date": end_date,
-        "materials": [
-            {"name": name, "unit": unit, "quantity": float(qty)}
-            for name, unit, qty in db.execute(
-                select(
-                    Material.name, Material.unit, func.sum(MaterialMovement.quantity)
-                )
-                .join(MaterialMovement)
-                .where(
-                    MaterialMovement.operation_kind == "OUT",
-                    MaterialMovement.moved_on.between(start_date, end_date),
-                )
-                .group_by(Material.id)
-                .order_by(Material.name, Material.id)
-            )
-        ],
+        "materials": material_rows,
         "revenue": amount(revenue),
         "orders": count,
         "average_check": amount(revenue / count) if count else 0,
@@ -229,7 +373,25 @@ def report(start_date: date, end_date: date, db: Session = DB):
         "written_off": lost,
         "loss_percent": amount(Decimal(100) * lost / cut) if cut else None,
         "rows": [r for r in rows.values() if r["cut"] or r["sold"] or r["written_off"]],
-        "plan": plan(start_date.year, db),
+        "dynamics": [
+            {"date": day, "revenue": amount(daily[day])} for day in sorted(daily)
+        ],
+        "plots": plots,
+        "customers": customers,
+        "plan": {**plan_data, "monthly": monthly},
+        "plan_history": [
+            {
+                "saved_at": version.saved_at,
+                "start_date": version.start_date,
+                "end_date": version.end_date,
+                "planned_revenue": amount(version.planned_revenue),
+            }
+            for version in db.scalars(
+                select(PlanVersion)
+                .where(PlanVersion.year == start_date.year)
+                .order_by(PlanVersion.saved_at.desc(), PlanVersion.id.desc())
+            )
+        ],
     }
 
 
@@ -251,8 +413,19 @@ def lines(data: dict):
             for r in data["rows"]
         ],
         ["Всего, стеблей", data["sold"], data["cut"], data["written_off"], ""],
-        ["Материал", "Расход", "Единица", "", ""],
-        *[[r["name"], r["quantity"], r["unit"], "", ""] for r in data["materials"]],
+        ["Доля сортов", "Выручка, %", "", "", ""],
+        *[[r["name"], r["share"], "", "", ""] for r in data["rows"]],
+        ["Материал", "Расход", "Единица", "Стоимость, руб.", ""],
+        *[
+            [r["name"], r["quantity"], r["unit"], r["cost"], ""]
+            for r in data["materials"]
+        ],
+        ["Урожайность по участкам", "", "", "", ""],
+        ["Участок", "Кустов", "Срезано, шт.", "", ""],
+        *[[r["name"], r["bushes"], r["cut"], "", ""] for r in data["plots"]],
+        ["Повторные покупки", "", "", "", ""],
+        ["Покупатель", "Заказов", "Сумма, руб.", "", ""],
+        *[[r["name"], r["orders"], r["total"], "", ""] for r in data["customers"]],
         [
             f"План-факт сезона {season['year']}",
             f"{season['start_date']:%d.%m.%Y} – {season['end_date']:%d.%m.%Y}",
@@ -268,12 +441,30 @@ def lines(data: dict):
             season["completion"] if season["completion"] is not None else "—",
             "",
         ],
+        ["План-факт по месяцам", "", "", "", ""],
+        ["Месяц", "План, руб.", "Факт, руб.", "Выполнение, %", ""],
+        *[
+            [r["month"], r["plan"], r["actual"], r["completion"] or "—", ""]
+            for r in season.get("monthly", [])
+        ],
+        ["История планов", "", "", "", ""],
+        ["Сохранён", "Период", "План, руб.", "", ""],
+        *[
+            [
+                version["saved_at"].strftime("%d.%m.%Y %H:%M"),
+                f"{version['start_date']:%d.%m.%Y} – {version['end_date']:%d.%m.%Y}",
+                version["planned_revenue"],
+                "",
+                "",
+            ]
+            for version in data.get("plan_history", [])
+        ],
     ]
 
 
-def revenue_chart(season, width=500, height=180):
+def revenue_chart(points, title="Динамика выручки, руб.", width=500, height=180):
     monthly: dict[str, float] = defaultdict(float)
-    for point in season["dynamics"]:
+    for point in points:
         monthly[str(point["date"])[:7]] += float(point["revenue"])
     keys = sorted(monthly)
     drawing = Drawing(width, height)
@@ -281,7 +472,7 @@ def revenue_chart(season, width=500, height=180):
         String(
             0,
             height - 12,
-            "Динамика выручки, руб.",
+            title,
             fontName="Kiosk",
             fontSize=11,
             fillColor=colors.HexColor("#38584A"),
@@ -419,6 +610,90 @@ def xlsx(start_date: date, end_date: date, db: Session = DB):
         chart.add_data(values, titles_from_data=True)
         chart.set_categories(dates)
         plan_sheet.add_chart(chart, "F4")
+    monthly = season.get("monthly", [])
+    plan_sheet.append([])
+    plan_sheet.append(["Месяц", "План, руб.", "Факт, руб.", "Выполнение, %"])
+    monthly_header = plan_sheet.max_row
+    for item in monthly:
+        plan_sheet.append(
+            [item["month"], item["plan"], item["actual"], item["completion"] or 0]
+        )
+    if monthly:
+        completion = LineChart()
+        completion.title = "Динамика выполнения плана"
+        completion.y_axis.title = "%"
+        completion.height = 8
+        completion.width = 18
+        values = Reference(
+            plan_sheet,
+            min_col=4,
+            min_row=monthly_header,
+            max_row=plan_sheet.max_row,
+        )
+        dates = Reference(
+            plan_sheet,
+            min_col=1,
+            min_row=monthly_header + 1,
+            max_row=plan_sheet.max_row,
+        )
+        completion.add_data(values, titles_from_data=True)
+        completion.set_categories(dates)
+        plan_sheet.add_chart(completion, "F22")
+    sales_sheet = book.create_sheet("Продажи")
+    sales_sheet.append(["Дата", "Выручка, руб."])
+    for point in data["dynamics"]:
+        sales_sheet.append([point["date"], point["revenue"]])
+    for j, width in enumerate((16, 20), 1):
+        sales_sheet.column_dimensions[get_column_letter(j)].width = width
+    if data["dynamics"]:
+        sales_chart = LineChart()
+        sales_chart.title = "Динамика продаж за период"
+        sales_chart.y_axis.title = "руб."
+        sales_chart.height = 8
+        sales_chart.width = 18
+        values = Reference(
+            sales_sheet, min_col=2, min_row=1, max_row=sales_sheet.max_row
+        )
+        dates = Reference(
+            sales_sheet, min_col=1, min_row=2, max_row=sales_sheet.max_row
+        )
+        sales_chart.add_data(values, titles_from_data=True)
+        sales_chart.set_categories(dates)
+        sales_sheet.add_chart(sales_chart, "D2")
+    plots_sheet = book.create_sheet("Урожайность")
+    plots_sheet.append(["Участок", "Кустов", "Срезано, шт."])
+    for item in data["plots"]:
+        plots_sheet.append([item["name"], item["bushes"], item["cut"]])
+    for j, width in enumerate((30, 12, 16), 1):
+        plots_sheet.column_dimensions[get_column_letter(j)].width = width
+    clients_sheet = book.create_sheet("Клиенты")
+    clients_sheet.append(["Покупатель", "Заказов", "Сумма, руб.", "Повторный"])
+    for item in data["customers"]:
+        clients_sheet.append(
+            [item["name"], item["orders"], item["total"], item["repeat"]]
+        )
+    for j, width in enumerate((34, 12, 18, 14), 1):
+        clients_sheet.column_dimensions[get_column_letter(j)].width = width
+    materials_sheet = book.create_sheet("Материалы")
+    materials_sheet.append(["Материал", "Расход", "Единица", "Стоимость, руб."])
+    for item in data["materials"]:
+        materials_sheet.append(
+            [item["name"], item["quantity"], item["unit"], item["cost"]]
+        )
+    for j, width in enumerate((30, 14, 12, 18), 1):
+        materials_sheet.column_dimensions[get_column_letter(j)].width = width
+    history_sheet = book.create_sheet("История планов")
+    history_sheet.append(["Сохранён", "Период", "План выручки, руб."])
+    for version in data.get("plan_history", []):
+        history_sheet.append(
+            [
+                version["saved_at"].strftime("%d.%m.%Y %H:%M"),
+                f"{version['start_date']:%d.%m.%Y} – {version['end_date']:%d.%m.%Y}",
+                version["planned_revenue"],
+            ]
+        )
+    for j, width in enumerate((20, 28, 20), 1):
+        history_sheet.column_dimensions[get_column_letter(j)].width = width
     output = io.BytesIO()
     book.save(output)
     return Response(
@@ -485,13 +760,34 @@ def pdf(start_date: date, end_date: date, db: Session = DB):
                 ("TEXTCOLOR", (0, i), (-1, i), colors.white),
             ]
         )
-    plan_head = len(data) - 3
+    plan_head = next(
+        i for i, item in enumerate(data) if str(item[0]).startswith("План-факт сезона")
+    )
+    section_rows = [
+        i
+        for i, item in enumerate(data)
+        if str(item[0])
+        in {
+            "Доля сортов",
+            "Урожайность по участкам",
+            "Повторные покупки",
+            "План-факт по месяцам",
+            "История планов",
+        }
+    ]
     style.extend(
         [
             ("BACKGROUND", (0, plan_head), (-1, plan_head), colors.HexColor("#38584A")),
             ("TEXTCOLOR", (0, plan_head), (-1, plan_head), colors.white),
         ]
     )
+    for index in section_rows:
+        style.extend(
+            [
+                ("BACKGROUND", (0, index), (-1, index), colors.HexColor("#EDF3ED")),
+                ("TEXTCOLOR", (0, index), (-1, index), colors.HexColor("#38584A")),
+            ]
+        )
     table.setStyle(TableStyle(style))
     heading = ParagraphStyle(
         "KioskHeading",
@@ -506,8 +802,11 @@ def pdf(start_date: date, end_date: date, db: Session = DB):
     story = [
         table,
         Spacer(1, 14),
+        Paragraph("Динамика продаж за выбранный период", heading),
+        revenue_chart(report_data["dynamics"], "Выручка по месяцам, руб."),
+        Spacer(1, 14),
         Paragraph(f"План-факт сезона {season['year']}: динамика выручки", heading),
-        revenue_chart(season),
+        revenue_chart(season["dynamics"], "Выручка по месяцам сезона, руб."),
     ]
     doc.build(story)
     return Response(output.getvalue(), media_type="application/pdf")

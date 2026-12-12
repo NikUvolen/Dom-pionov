@@ -92,6 +92,7 @@ class Bush(Base):
     y_norm: Mapped[Decimal] = mapped_column(Numeric(7, 6))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     planted_year: Mapped[int | None] = mapped_column()
+    cut_status: Mapped[str] = mapped_column(String(10), default="NONE")
     __table_args__ = (
         Index(
             "bush_spot",
@@ -102,6 +103,7 @@ class Bush(Base):
         ),
         CheckConstraint("planted_year BETWEEN 1800 AND 9999"),
         CheckConstraint("x_norm BETWEEN 0 AND 1 AND y_norm BETWEEN 0 AND 1"),
+        CheckConstraint("cut_status IN ('NONE','PARTIAL','DONE')"),
     )
 
 
@@ -116,6 +118,8 @@ class CutBatch(Base):
     cut_date: Mapped[date] = mapped_column(Date)
     initial_qty: Mapped[int] = mapped_column(Integer)
     stock: Mapped[int] = mapped_column(Integer)
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    priority: Mapped[bool] = mapped_column(Boolean, default=False)
     __table_args__ = (
         CheckConstraint("stage IN ('BUD','OPEN')"),
         CheckConstraint("initial_qty > 0 AND stock >= 0 AND stock <= initial_qty"),
@@ -147,6 +151,9 @@ class Material(Base):
         Numeric(12, 3), default=1, server_default="1"
     )
     category: Mapped[str | None] = mapped_column(String(20))
+    min_stock: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), default=0, server_default="0"
+    )
     __table_args__ = (
         CheckConstraint("unit_price >= 0 AND stock >= 0"),
         CheckConstraint("per_bouquet > 0"),
@@ -213,6 +220,9 @@ class Order(Base):
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"))
     status: Mapped[str] = mapped_column(String(30), index=True)
     is_paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    paid_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=0, server_default="0"
+    )
     is_preorder: Mapped[bool] = mapped_column(Boolean, default=False)
     channel: Mapped[str] = mapped_column(String(30))
     fulfillment: Mapped[str] = mapped_column(String(20))
@@ -230,7 +240,7 @@ class Order(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint(
-            "discount_percent BETWEEN 0 AND 100 AND discount_amount >= 0 AND total >= 0"
+            "discount_percent BETWEEN 0 AND 100 AND discount_amount >= 0 AND total >= 0 AND paid_amount >= 0"
         ),
         CheckConstraint(
             "status IN ('CREATED','CONFIRMED','ASSEMBLING','ASSEMBLED','DELIVERY_PENDING','COMPLETED','CANCELLED')"
@@ -313,6 +323,19 @@ class PlanLine(Base):
         UniqueConstraint("plan_id", "variety_id"),
         CheckConstraint("quantity>0 and unit_price>=0"),
     )
+
+
+class PlanVersion(Base):
+    __tablename__ = "plan_versions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, index=True)
+    saved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    planned_revenue: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    lines: Mapped[list] = mapped_column(JSONB, default=list)
 
 
 class Operation(Base):

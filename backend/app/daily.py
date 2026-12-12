@@ -1,7 +1,7 @@
 """Transactional daily operations and date-based allocation for a small kiosk."""
 
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -98,8 +98,11 @@ def cuts(data: Harvest, db: Session = Depends(get_db)):
                         initial_qty=qty,
                         stock=qty,
                         cut_date=data.cut_date,
+                        expires_on=data.cut_date + timedelta(days=10),
                     )
                 )
+        if line.bush_id and bush and bush.cut_status == "NONE":
+            bush.cut_status = "PARTIAL"
         v.expected_buds = max(0, v.expected_buds - line.buds)
         v.expected_open = max(0, v.expected_open - line.opened)
     db.commit()
@@ -140,6 +143,8 @@ def opened_batch(batch, quantity, db):
                 cut_date=batch.cut_date,
                 stock=quantity,
                 initial_qty=quantity,
+                expires_on=batch.expires_on,
+                priority=batch.priority,
             )
         )
 
@@ -165,7 +170,7 @@ def opening(data: Opening, db: Session = Depends(get_db)):
                 CutBatch.stage == "BUD",
                 CutBatch.stock > 0,
             )
-            .order_by(CutBatch.cut_date, CutBatch.id)
+            .order_by(CutBatch.priority.desc(), CutBatch.cut_date, CutBatch.id)
         )
     )
     if data.quantity > sum(batch.stock for batch in batches):
@@ -249,3 +254,69 @@ def confirm(db, order):
         raise HTTPException(
             409, "К дате получения не хватает цветов с учётом других заказов"
         )
+
+
+def preorder_checks(db):
+    """Expected supply versus every unconfirmed preorder, allocated in pickup order."""
+    balances = {
+        (v, s): int(q)
+        for v, s, q in db.execute(
+            select(
+                CutBatch.variety_id, CutBatch.stage, func.sum(CutBatch.stock)
+            ).group_by(CutBatch.variety_id, CutBatch.stage)
+        )
+    }
+    forecasts = {}
+    for v in db.scalars(
+        select(FlowerVariety).where(FlowerVariety.expected_on >= today())
+    ):
+        forecasts[(v.id, "BUD")] = (v.expected_on, v.expected_buds)
+        forecasts[(v.id, "OPEN")] = (v.expected_on, v.expected_open)
+    preorders = {}
+    missing = defaultdict(list)
+    for oid, day, name, is_preorder, status, vid, stage, qty, variety in db.execute(
+        select(
+            Order.id,
+            Order.desired_date,
+            Order.recipient_name,
+            Order.is_preorder,
+            Order.status,
+            OrderItemFlower.variety_id,
+            OrderItemFlower.stage,
+            OrderItemFlower.quantity,
+            FlowerVariety.name,
+        )
+        .select_from(Order)
+        .join(OrderItem, OrderItem.order_id == Order.id)
+        .join(OrderItemFlower, OrderItemFlower.item_id == OrderItem.id)
+        .join(FlowerVariety, FlowerVariety.id == OrderItemFlower.variety_id)
+        .where(Order.status.in_(("CREATED", "CONFIRMED")))
+        .order_by(Order.desired_date, Order.id)
+    ):
+        if is_preorder and status == "CREATED":
+            row = preorders.setdefault(
+                oid,
+                {
+                    "order_id": oid,
+                    "desired_date": day,
+                    "recipient_name": name or "Покупатель",
+                    "quantity": 0,
+                },
+            )
+            row["quantity"] += qty
+        key = (vid, stage)
+        if key in forecasts and forecasts[key][0] <= day:
+            balances[key] = balances.get(key, 0) + forecasts.pop(key)[1]
+        left = balances.get(key, 0) - qty
+        if left < 0:
+            label = "бутоны" if stage == "BUD" else "раскрытые"
+            missing[oid].append(f"{variety}, {label} — {min(qty, -left)} шт.")
+        balances[key] = left
+    return [
+        {
+            **row,
+            "missing": missing.get(row["order_id"], []),
+            "ready": not missing.get(row["order_id"], []),
+        }
+        for row in preorders.values()
+    ]

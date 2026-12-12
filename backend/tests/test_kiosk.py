@@ -112,6 +112,7 @@ def test_schema_exact():
         "loyalty_rules",
         "season_plans",
         "plan_lines",
+        "plan_versions",
         "operations",
     }
     assert "alembic_version" not in inspect(engine).get_table_names(schema="public")
@@ -310,6 +311,73 @@ def test_aggregate_opening_and_write_off(client):
     )
     with SessionLocal() as db:
         assert len(list(db.scalars(select(FlowerWriteOff)))) == 2
+
+
+def test_owner_stock_paid_amount_and_plan_history(client):
+    v, material = data(client)
+    made = post(client, "/orders", order(v, material))
+    route = f"/api/v1/admin/orders/{made['id']}"
+    partial = client.patch(route, json={"paid_amount": "100"})
+    assert partial.status_code == 200, partial.text
+    assert Decimal(str(partial.json()["paid_amount"])) == 100
+    assert partial.json()["is_paid"] is False
+    full = client.patch(route, json={"paid_amount": "420"})
+    assert full.json()["is_paid"] is True
+    assert client.patch(route, json={"paid_amount": "421"}).status_code == 422
+    stock = client.patch(
+        f"/api/v1/admin/materials/{material['id']}", json={"min_stock": "20"}
+    )
+    assert stock.status_code == 200, stock.text
+    state = client.get("/api/v1/admin/state").json()
+    purchase = next(m for m in state["purchases"] if m["id"] == material["id"])
+    assert Decimal(str(purchase["need"])) > 0
+    assert state["materials"][0]["reserved"] is not None
+    customer = post(
+        client,
+        "/admin/customers/new",
+        {"name": "Анна", "phone": "+79990000009"},
+    )
+    edited = client.patch(
+        f"/api/v1/admin/customers/{customer['id']}/edit",
+        json={"name": "Анна Петрова", "phone": "+79990000009"},
+    )
+    assert edited.status_code == 200
+    batch = state["batches"][0]
+    changed = client.patch(
+        f"/api/v1/admin/batches/{batch['id']}/edit",
+        json={"expires_on": batch["cut_date"], "priority": True},
+    )
+    assert changed.status_code == 200 and changed.json()["priority"] is True
+    bush = state["bushes"][0]
+    changed = client.patch(
+        f"/api/v1/admin/bushes/{bush['id']}", json={"cut_status": "DONE"}
+    )
+    assert changed.status_code == 200 and changed.json()["cut_status"] == "DONE"
+    year = date.today().year
+    assert (
+        client.put(
+            "/api/v1/admin/plan",
+            json={
+                "year": year,
+                "start_date": f"{year}-01-01",
+                "end_date": f"{year}-12-31",
+                "planned_revenue": "5000",
+            },
+        ).status_code
+        == 200
+    )
+    history = client.get("/api/v1/admin/plan-history", params={"year": year}).json()
+    assert history and Decimal(str(history[0]["planned_revenue"])) == 5000
+    report = client.get(
+        "/api/v1/admin/report",
+        params={
+            "start_date": f"{year}-01-01",
+            "end_date": f"{year}-12-31",
+        },
+    ).json()
+    assert {"dynamics", "plots", "customers", "plan"} <= set(report)
+    assert report["plan"]["monthly"]
+    assert report["plan_history"]
 
 
 def test_order_stock_fifo_and_cancel(client):
